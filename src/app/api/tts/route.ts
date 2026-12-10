@@ -3,7 +3,7 @@ import { presetById } from "@/lib/voices";
 
 // POST /api/tts — 상담 도우미 목소리
 // { text: string, voice?: string, preset?: string } → audio/wav bytes
-// preset: lib/voices.ts 의 펭이 목소리 (음성 + 음 높이·속도·말투 지시). voice 를 주면 음성 이름만 바꾼다.
+// preset: lib/voices.ts 의 듀 목소리 (음성 + 음 높이·속도·말투 지시). voice 를 주면 음성 이름만 바꾼다.
 // On failure → { error, fallback: "browser" } so the client can switch to
 // window.speechSynthesis. The audio is proxied (not the DashScope URL) so the
 // client can feed it to a Web Audio AnalyserNode for lip-sync without CORS issues.
