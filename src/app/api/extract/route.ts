@@ -65,7 +65,9 @@ ${EVIDENCE_JSON_GUIDE}
         ],
       },
     ],
-    { model: MODELS.vision },
+    // Image reading keeps thinking on: it costs ~200 tokens (~1.5s) and avoids
+    // occasional empty evidence lists seen without it.
+    { model: MODELS.vision, thinking: true },
   );
 
   const source: EvidenceSource = {
