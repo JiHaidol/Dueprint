@@ -149,9 +149,9 @@ export default function ConsultPage() {
   const factsReady = !!(ci.hourlyWage && ci.weeklyHours && ci.startDate && ci.endDate);
 
   return (
-    <div className="grid flex-1 lg:h-[calc(100dvh-3.5rem)] lg:grid-cols-[minmax(0,1fr)_400px] lg:overflow-hidden">
+    <div className="grid lg:h-[calc(100dvh-3.5rem)] lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
       {/* 왼쪽: 듀와 대화 (화면 전체) */}
-      <section className="flex min-h-[80dvh] flex-col lg:min-h-0">
+      <section className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col lg:h-auto">
         <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2">
             <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />

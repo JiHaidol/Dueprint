@@ -85,113 +85,118 @@ export default function ResultPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 print:p-0 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex flex-col gap-4">
-        {/* 금액 */}
-        <section className="rounded-xl border border-border bg-card">
-          <div className="flex flex-col gap-1 px-6 pt-6 pb-5">
+    <div className="grid lg:h-[calc(100dvh-3.5rem)] lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+      {/* 왼쪽: 금액 + 근거 */}
+      <div className="min-h-0 overflow-y-auto px-4 sm:px-6">
+        <div className="mx-auto w-full max-w-2xl py-10">
+          {/* 금액 */}
+          <section>
             <p className="text-xs text-muted-foreground">
               {ci.workplace || "근무지"} · {formatDate(ci.startDate)} – {formatDate(ci.endDate)}
             </p>
-            <h1 className="mt-2 text-sm font-medium text-secondary-foreground">받아야 할 돈</h1>
-            <p className="text-[36px] leading-tight font-bold tracking-[-0.03em] text-foreground tabular-nums">
+            <h1 className="mt-3 text-sm font-medium text-secondary-foreground">받아야 할 돈</h1>
+            <p className="mt-1 text-[40px] leading-tight font-bold tracking-[-0.03em] text-foreground tabular-nums">
               {won(pay.unpaid)}
             </p>
-          </div>
-          <table className="w-full border-t border-border text-[13px]">
-            <tbody className="divide-y divide-border">
-              {pay.items.map((i) => (
-                <tr key={i.label}>
-                  <th className="w-28 py-3 pl-6 text-left font-medium whitespace-nowrap text-foreground">{i.label}</th>
-                  <td className="px-2 py-3 text-muted-foreground">{i.formula}</td>
-                  <td className="py-3 pr-6 text-right text-foreground tabular-nums">{won(i.amount)}</td>
-                </tr>
-              ))}
-              <tr>
-                <th className="py-3 pl-6 text-left font-medium whitespace-nowrap text-foreground">받은 금액</th>
-                <td className="px-2 py-3 text-muted-foreground">입금 확인분</td>
-                <td className="py-3 pr-6 text-right text-foreground tabular-nums">− {won(paid)}</td>
-              </tr>
-              <tr className="bg-secondary/60">
-                <th className="py-3 pl-6 text-left font-semibold text-foreground">합계</th>
-                <td className="px-2 py-3 text-muted-foreground">
-                  {won(pay.totalDue)} − {won(paid)}
-                </td>
-                <td className="py-3 pr-6 text-right text-sm font-semibold text-primary tabular-nums">{won(pay.unpaid)}</td>
-              </tr>
-            </tbody>
-          </table>
-          {pay.notes.length > 0 && (
-            <ul className="list-disc space-y-0.5 border-t border-border py-4 pr-6 pl-10 text-xs leading-relaxed text-muted-foreground">
-              {pay.notes.map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-            </ul>
-          )}
-        </section>
 
-        {/* 타임라인 */}
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-sm font-semibold text-foreground">증거 타임라인</h2>
-            <span className="text-xs text-muted-foreground">카드를 누르면 원본을 볼 수 있어요</span>
-          </div>
-          {timeline.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-input p-8 text-center text-sm text-muted-foreground">
-              올린 증거가 없어요.{" "}
-              <Link href="/consult" className="font-medium text-primary underline-offset-2 hover:underline">
-                증거 올리기
-              </Link>
-            </p>
-          ) : (
-            <ol className="relative ml-1.5 flex flex-col gap-3 border-l border-border pl-5">
-              {timeline.map((ev) => (
-                <li key={ev.id} id={`tl-${ev.id}`} className="relative">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "absolute top-4 -left-[25px] size-2 rounded-full ring-4 ring-card transition",
-                      ev.id === activeId ? "scale-150 bg-primary" : ev.kind === "unpaid" ? "bg-destructive" : "bg-muted-foreground/40",
-                    )}
-                  />
-                  <EvidenceCard ev={ev} source={sourceOf(ev)} found={foundIds.includes(ev.id)} active={ev.id === activeId} onOpen={() => setOpened(ev)} />
-                </li>
+            <dl className="mt-8 divide-y divide-border border-y border-border text-sm">
+              {pay.items.map((i) => (
+                <div key={i.label} className="flex items-baseline gap-4 py-3.5">
+                  <dt className="w-24 shrink-0 font-medium text-foreground">{i.label}</dt>
+                  <dd className="min-w-0 flex-1 text-[13px] text-muted-foreground">{i.formula}</dd>
+                  <dd className="text-foreground tabular-nums">{won(i.amount)}</dd>
+                </div>
               ))}
-            </ol>
-          )}
-        </section>
+              <div className="flex items-baseline gap-4 py-3.5">
+                <dt className="w-24 shrink-0 font-medium text-foreground">받은 금액</dt>
+                <dd className="min-w-0 flex-1 text-[13px] text-muted-foreground">입금 확인분</dd>
+                <dd className="text-foreground tabular-nums">− {won(paid)}</dd>
+              </div>
+              <div className="flex items-baseline gap-4 py-3.5">
+                <dt className="w-24 shrink-0 font-semibold text-foreground">합계</dt>
+                <dd className="min-w-0 flex-1 text-[13px] text-muted-foreground">
+                  {won(pay.totalDue)} − {won(paid)}
+                </dd>
+                <dd className="font-semibold text-primary tabular-nums">{won(pay.unpaid)}</dd>
+              </div>
+            </dl>
+
+            {pay.notes.length > 0 && (
+              <ul className="mt-4 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">
+                {pay.notes.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* 타임라인 */}
+          <section className="mt-14">
+            <div className="mb-4 flex items-baseline justify-between">
+              <h2 className="text-[15px] font-semibold text-foreground">증거 타임라인</h2>
+              <span className="text-xs text-muted-foreground">카드를 누르면 원본을 볼 수 있어요</span>
+            </div>
+            {timeline.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-input p-8 text-center text-sm text-muted-foreground">
+                올린 증거가 없어요.{" "}
+                <Link href="/consult" className="font-medium text-primary underline-offset-2 hover:underline">
+                  증거 올리기
+                </Link>
+              </p>
+            ) : (
+              <ol className="relative ml-1.5 flex flex-col gap-3 border-l border-border pl-5">
+                {timeline.map((ev) => (
+                  <li key={ev.id} id={`tl-${ev.id}`} className="relative">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute top-4 -left-[25px] size-2 rounded-full ring-4 ring-background transition",
+                        ev.id === activeId ? "scale-150 bg-primary" : ev.kind === "unpaid" ? "bg-destructive" : "bg-muted-foreground/40",
+                      )}
+                    />
+                    <EvidenceCard ev={ev} source={sourceOf(ev)} found={foundIds.includes(ev.id)} active={ev.id === activeId} onOpen={() => setOpened(ev)} />
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
       </div>
 
-      {/* 듀 브리핑 */}
-      <aside className="flex flex-col gap-3 lg:sticky lg:top-20 lg:self-start">
-        <div className="rounded-xl border border-border bg-card p-4">
-          <div className="relative">
-            <Penguin
-              className="relative mx-auto max-w-[160px]"
-              analyser={voice.analyser}
-              speaking={voice.speaking}
-              caption={caption ?? "제가 결과를 설명해 드릴까요?"}
-            />
-          </div>
+      {/* 오른쪽: 듀 브리핑 */}
+      <aside className="flex min-h-0 flex-col border-t border-border bg-card lg:border-t-0 lg:border-l">
+        <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-5 py-8">
+          <Penguin
+            className="w-[min(170px,24dvh)]"
+            analyser={voice.analyser}
+            speaking={voice.speaking}
+            caption={caption ?? "제가 결과를 설명해 드릴까요?"}
+          />
           <button
             type="button"
             onClick={brief}
             className={cn(
-              "mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium transition-colors",
-              briefing ? "border border-border bg-card text-foreground hover:bg-secondary" : "bg-secondary text-foreground hover:bg-secondary/70",
+              "mt-4 flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-[13px] font-medium transition-colors",
+              briefing
+                ? "border border-border bg-card text-foreground hover:bg-secondary"
+                : "bg-accent text-accent-foreground hover:bg-accent/70",
             )}
           >
             {briefing ? <Square className="size-3.5" /> : <Play className="size-3.5" />}
             {briefing ? "그만 듣기" : `${CHARACTER_NAME} 설명 듣기`}
           </button>
+          <Disclaimer className="mt-auto pt-8 text-center" />
         </div>
-        <Link
-          href="/complaint"
-          className="group flex h-11 items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-white transition-colors hover:bg-primary/90"
-        >
-          진정서 초안 만들기 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-        </Link>
-        <Disclaimer />
+
+        {/* 하단 고정 CTA */}
+        <div className="border-t border-border p-4">
+          <Link
+            href="/complaint"
+            className="group flex h-11 items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-white transition-colors hover:bg-primary/90"
+          >
+            진정서 초안 만들기 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </div>
       </aside>
 
       <OriginalDialog ev={opened} source={opened ? sourceOf(opened) : undefined} onClose={() => setOpened(null)} />
