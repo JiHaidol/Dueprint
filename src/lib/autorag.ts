@@ -363,7 +363,13 @@ export async function searchCorpus(
   topK = 5,
 ): Promise<SearchResult> {
   const warnings: string[] = [];
-  await syncCorpus(corpus, docs);
+  try {
+    await syncCorpus(corpus, docs);
+  } catch (err) {
+    // No writable workspace: AutoRAG cannot index, but search must still answer.
+    warnings.push(`workspace: ${err instanceof Error ? err.message : String(err)}`);
+    return { engine: "keyword", hits: searchWithKeywords(docs, queries, topK), warnings };
+  }
 
   const attempts: [SearchEngine, () => Promise<SearchHit[] | null>][] = [
     ["autorag-ts", () => searchWithTs(corpus, queries, topK)],
@@ -408,8 +414,8 @@ export type WarmUpStatus = {
 export async function warmUp(): Promise<WarmUpStatus> {
   const started = Date.now();
   const elapsed = () => Date.now() - started;
-  await ensureDirs();
   try {
+    await ensureDirs();
     const engine = await getLite();
     if (!engine) {
       return { engine: "keyword", status: "unavailable", ms: elapsed(), kakao: false, error: "@autorag/librarian not installed" };

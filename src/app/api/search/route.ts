@@ -86,7 +86,8 @@ function speechFor(evidence: Evidence[], sources: EvidenceSource[], searchedKaka
 // until "ready" (indexing keeps running in the background).
 export async function GET() {
   await connection(); // run per request, never prerendered at build time
-  await syncLawCorpus();
+  // A read-only workspace is reported by warmUp() below as status "unavailable".
+  await syncLawCorpus().catch(() => {});
   return Response.json(await warmUp());
 }
 
