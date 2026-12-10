@@ -12,10 +12,17 @@ const COMPATIBLE_BASE_URL =
   process.env.QWEN_BASE_URL ||
   "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
 
+// The SDK default is a 10-minute timeout with 2 retries, far longer than any
+// screen waits. Fail within ~45s (one retry on network errors/429/5xx) instead.
+const QWEN_TIMEOUT_MS = Number(process.env.QWEN_TIMEOUT_MS) || 45_000;
+const QWEN_MAX_RETRIES = Number(process.env.QWEN_MAX_RETRIES ?? 1);
+
 export function getQwen() {
   client ??= new OpenAI({
     apiKey: process.env.QWEN_API_KEY,
     baseURL: COMPATIBLE_BASE_URL,
+    timeout: QWEN_TIMEOUT_MS,
+    maxRetries: QWEN_MAX_RETRIES,
   });
   return client;
 }
