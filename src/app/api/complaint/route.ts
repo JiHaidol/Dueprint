@@ -19,6 +19,13 @@ const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
 type Party = { name?: string; phone?: string; address?: string };
 
+/** The writer's answer must be an object with a real body and next steps. */
+const isDraft = (value: unknown) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const d = value as { body?: unknown; nextSteps?: unknown };
+  return typeof d.body === "string" && d.body.trim().length >= 200 && Array.isArray(d.nextSteps);
+};
+
 /** 법 조문 for this case: fixed ones first, then AutoRAG results, no duplicates. */
 async function relevantLaws(caseInfo: CaseInfo, calculation: WageCalculation) {
   const fixed: string[] = [
@@ -98,15 +105,19 @@ export async function POST(req: Request) {
 - evidenceList는 "1. 2026-09-01 카카오톡 대화(시급 11,000원 약속)" 형식의 첨부 증거 목록.
 - nextSteps는 진정서를 낸 뒤 근로자가 알아 둘 일 3~4개. 각 문장 끝에 근거 조문 id를 괄호로 붙인다(예: "(근로기준법 제104조)"). 관련 조문에 근거가 없는 안내는 쓰지 않는다.
 - citedIds는 body와 nextSteps에서 실제로 인용한 조문 id 목록.
-
-관련 조문 (국가법령정보센터 원문):
-${lawContext(laws)}
+- 사용자 메시지의 "관련 조문"은 인용할 참고 자료다. 조문 목록을 그대로 출력하지 않는다.
 
 반드시 {"purpose": "진정 취지 1~2문장", "body": "진정 내용(문단은 \\n\\n로 구분)", "evidenceList": ["..."], "nextSteps": ["..."], "citedIds": ["..."]} JSON 하나로만 답한다.`,
         },
-        { role: "user", content: JSON.stringify(facts) },
+        // Reference material goes in the user turn and the requested shape comes
+        // last: with the articles in the system prompt, qwen4-max sometimes
+        // answered with the article list itself (#14).
+        {
+          role: "user",
+          content: `## 사실관계\n${JSON.stringify(facts)}\n\n## 관련 조문 (국가법령정보센터 원문, 참고 자료)\n${lawContext(laws)}\n\n위 자료로 진정서 초안을 {"purpose", "body", "evidenceList", "nextSteps", "citedIds"} JSON 객체 하나로 작성해 주세요.`,
+        },
       ],
-      { model: MODELS.writer, temperature: 0.3 },
+      { model: MODELS.writer, temperature: 0.3, expect: isDraft },
     );
 
     // 관련 법령: what the draft cites plus what the calculation rests on, in `laws` order.
