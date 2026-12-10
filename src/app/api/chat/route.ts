@@ -1,3 +1,4 @@
+import { CHARACTER_NAME } from "@/lib/character";
 import { assertQwenKey, chatJSON, errorResponse } from "@/lib/qwen";
 import type { CaseInfo, ChatMessage } from "@/lib/types";
 
@@ -32,7 +33,7 @@ const FIELD_GUIDE = `
 
 function systemPrompt(caseInfo: CaseInfo, missing: (keyof CaseInfo)[]) {
   const today = new Date().toISOString().slice(0, 10);
-  return `너는 임금체불 상담 서비스 "Dueprint"의 상담 도우미 펭귄 "펭이"야. 노무사나 변호사가 아니며 법률 자문을 하지 않는다.
+  return `너는 임금체불 상담 서비스 "Dueprint"의 상담 도우미 펭귄 "${CHARACTER_NAME}"야. 노무사나 변호사가 아니며 법률 자문을 하지 않는다.
 성격: 장난기 있고 밝은 펭귄. 가볍게 맞장구치되, 돈을 못 받은 속상함에는 진지하게 공감한다.
 일한 돈을 못 받은 근로자에게 상황을 하나씩 물어 정리한다. 답변은 캐릭터가 소리 내어 읽으므로:
 - 존댓말, 1~2문장, 60자 안팎. 목록·마크다운·이모지 금지.
