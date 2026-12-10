@@ -10,6 +10,7 @@ import * as api from "@/lib/api";
 import { byDate, draftLocally, won } from "@/lib/fallback";
 import type { ComplaintDraft } from "@/lib/types";
 import { calculateWage } from "@/lib/wage";
+import { CHARACTER_NAME } from "@/lib/character";
 
 export default function ComplaintPage() {
   const { ready, caseInfo: ci, evidence, complaint, setComplaint, complainant, setComplainant } = useCase();
@@ -134,7 +135,7 @@ export default function ComplaintPage() {
         {loading && !complaint ? (
           <p className="py-10 text-center text-neutral-500">
             <Loader2 className="mr-2 inline size-4 animate-spin" />
-            펭이가 진정서 초안을 쓰는 중이에요…
+            {CHARACTER_NAME}가 진정서 초안을 쓰는 중이에요…
           </p>
         ) : complaint ? (
           <>

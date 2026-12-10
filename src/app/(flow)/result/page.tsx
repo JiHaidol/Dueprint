@@ -12,6 +12,7 @@ import { byDate, won } from "@/lib/fallback";
 import { calculateWage } from "@/lib/wage";
 import type { Evidence } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { CHARACTER_NAME } from "@/lib/character";
 
 type Line = { text: string; evidenceId?: string };
 
@@ -165,7 +166,7 @@ export default function ResultPage() {
         </section>
       </div>
 
-      {/* 펭이 브리핑 */}
+      {/* 듀 브리핑 */}
       <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
         <div className="glass overflow-hidden rounded-[28px] p-5">
           <div className="relative">
@@ -186,7 +187,7 @@ export default function ResultPage() {
             )}
           >
             {briefing ? <Square className="size-4" /> : <Play className="size-4" />}
-            {briefing ? "그만 듣기" : "펭이 설명 듣기"}
+            {briefing ? "그만 듣기" : `${CHARACTER_NAME} 설명 듣기`}
           </button>
         </div>
         <Link

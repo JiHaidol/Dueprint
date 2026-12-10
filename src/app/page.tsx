@@ -7,13 +7,14 @@ import { Disclaimer, Logo } from "@/components/app-header";
 import { useCase } from "@/components/case-provider";
 import { Penguin } from "@/components/character/penguin";
 import { cn } from "@/lib/utils";
+import { CHARACTER_NAME } from "@/lib/character";
 
 const FEATURES = [
   {
     icon: MessageCircleHeart,
     title: "말로 하는 상담",
     en: "Voice Counseling",
-    body: "펭이가 근무지, 기간, 시급, 받은 돈을 하나씩 물어봐요. 폼을 채울 필요가 없어요.",
+    body: `${CHARACTER_NAME}가 근무지, 기간, 시급, 받은 돈을 하나씩 물어봐요. 폼을 채울 필요가 없어요.`,
   },
   {
     icon: ScanSearch,
@@ -30,7 +31,7 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { n: "01", title: "상담", body: "펭이와 대화하며 근무 조건을 정리해요." },
+  { n: "01", title: "상담", body: `${CHARACTER_NAME}와 대화하며 근무 조건을 정리해요.` },
   { n: "02", title: "증거 올리기", body: "카톡 내보내기 파일과 급여 문자 캡처를 올려요." },
   { n: "03", title: "받을 돈 확인", body: "얼마를, 어떤 근거로 받을 수 있는지 한눈에 봐요." },
   { n: "04", title: "진정서 초안", body: "노동청에 낼 진정서 초안을 PDF로 저장해요." },
@@ -93,7 +94,7 @@ export default function Home() {
               onClick={() => start(false)}
               className="group inline-flex h-12 items-center gap-2 rounded-full bg-brand px-6 text-[15px] font-bold text-white shadow-brand transition hover:-translate-y-0.5"
             >
-              펭이와 상담 시작
+              {CHARACTER_NAME}와 상담 시작
               <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
             </button>
             <button
@@ -108,7 +109,7 @@ export default function Home() {
         </div>
 
         <div className="relative mx-auto w-full max-w-[460px]">
-          {/* 펭이 뒤 빛 */}
+          {/* 듀 뒤 빛 */}
           <div aria-hidden className="absolute inset-[8%] rounded-full bg-[radial-gradient(circle_at_40%_35%,#ffffff,#e4e2ff_45%,#c9c4ff_75%,transparent_76%)] blur-[2px]" />
           <div aria-hidden className="absolute top-[6%] right-[4%] size-24 rounded-full bg-gradient-to-br from-indigo-300/60 to-violet-400/50 blur-2xl" />
           <Penguin className="relative mx-auto w-[78%]" bubble="none" />
