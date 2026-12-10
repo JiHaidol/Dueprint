@@ -1,32 +1,13 @@
 import "server-only";
-import data from "@/data/laws.json";
 import { searchCorpus, syncCorpus, type CorpusDoc, type SearchEngine } from "@/lib/autorag";
+import { LAW_ARTICLES, RAW_ARTICLES as RAW } from "@/lib/law-data";
 import type { LawArticle } from "@/lib/types";
 
 // 관련 법 조문 데이터 (src/data/laws.json, `python scripts/fetch_laws.py`로 갱신)
 // and AutoRAG search over it. Every legal statement the service makes should
 // cite one of these articles instead of the model's memory.
 
-type RawArticle = LawArticle & { keywords: string };
-
-const RAW = data.articles as RawArticle[];
-
-export const LAW_ARTICLES: LawArticle[] = RAW.map((a) => ({
-  id: a.id,
-  law: a.law,
-  article: a.article,
-  title: a.title,
-  text: a.text,
-  effectiveDate: a.effectiveDate,
-  url: a.url,
-}));
-export const LAWS_FETCHED_AT = data.fetchedAt;
-
-const byId = new Map(LAW_ARTICLES.map((a) => [a.id, a]));
-
-export function getLaw(id: string) {
-  return byId.get(id);
-}
+export { getLaw, LAW_ARTICLES, LAWS_FETCHED_AT } from "@/lib/law-data";
 
 // AutoRAG documents: heading + search keywords + verbatim text.
 // The doc id is the index so file names stay ASCII-safe.

@@ -4,11 +4,14 @@ import { ArrowRight, Play, Square } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Disclaimer } from "@/components/app-header";
+import { CalcFlow } from "@/components/calc-flow";
 import { useCase } from "@/components/case-provider";
 import { Penguin } from "@/components/character/penguin";
 import { useVoice } from "@/components/character/use-voice";
 import { EvidenceCard, OriginalDialog, formatDate } from "@/components/evidence-card";
+import { LawList } from "@/components/law-list";
 import { byDate, won } from "@/lib/fallback";
+import { citedLawIds, LAWS_SOURCE } from "@/lib/law-data";
 import { calculateWage } from "@/lib/wage";
 import type { Evidence } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -43,6 +46,19 @@ export default function ResultPage() {
   const pay = calculateWage(ci, evidence);
   const timeline = [...evidence].sort(byDate);
   const paid = pay.paid;
+
+  // 계산에 쓴 조문 (항목별) + 안내 문구가 인용한 조문
+  const usedBy: Record<string, string[]> = {};
+  for (const item of pay.items) {
+    // "기본급 (2026년)" → "기본급": 여러 해에 걸쳐도 꼬리표는 한 번만
+    const label = item.label.replace(/\s*\(\d{4}년\)$/, "");
+    for (const id of item.legalBasis) {
+      const labels = (usedBy[id] ??= []);
+      if (!labels.includes(label)) labels.push(label);
+    }
+  }
+  const calcLaws = Object.keys(usedBy);
+  const noteLaws = [...new Set(pay.notes.flatMap(citedLawIds))].filter((id) => !usedBy[id]);
 
   const promise = timeline.find((e) => e.kind === "wage_promise");
   const unpaid = timeline.filter((e) => e.kind === "unpaid");
@@ -127,6 +143,30 @@ export default function ResultPage() {
                   <li key={n}>{n}</li>
                 ))}
               </ul>
+            )}
+          </section>
+
+          {/* 계산 흐름 */}
+          <section className="mt-14">
+            <div className="mb-4 flex items-baseline justify-between">
+              <h2 className="text-[15px] font-semibold text-foreground">이렇게 계산했어요</h2>
+              <span className="text-xs text-muted-foreground">법 조문을 누르면 원문이 펼쳐져요</span>
+            </div>
+            <CalcFlow pay={pay} evidence={evidence} activeId={activeId} />
+          </section>
+
+          {/* 적용된 법 조문 */}
+          <section className="mt-14">
+            <div className="mb-4 flex items-baseline justify-between gap-4">
+              <h2 className="text-[15px] font-semibold text-foreground">근거가 된 법 조문</h2>
+              <span className="text-right text-xs text-muted-foreground">{LAWS_SOURCE}에서 가져온 원문 그대로예요</span>
+            </div>
+            <LawList ids={calcLaws} usedBy={usedBy} />
+            {noteLaws.length > 0 && (
+              <>
+                <h3 className="mt-6 mb-2 text-[13px] font-medium text-secondary-foreground">함께 알아 두면 좋은 조문</h3>
+                <LawList ids={noteLaws} />
+              </>
             )}
           </section>
 
