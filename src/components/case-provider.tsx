@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { CHARACTER_NAME } from "@/lib/character";
 import { MOCK_CASE, MOCK_EVIDENCE, MOCK_SOURCES } from "@/lib/mock";
 import type { CaseInfo, ChatMessage, ComplaintDraft, Evidence, EvidenceSource } from "@/lib/types";
 
@@ -54,8 +55,13 @@ export function CaseProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate once from localStorage
-      if (saved) setState({ ...EMPTY, ...JSON.parse(saved) });
+      if (saved) {
+        const parsed = { ...EMPTY, ...JSON.parse(saved) } as CaseState;
+        // 이름이 펭이였을 때 저장된 대화도 지금 이름으로 보여 준다 (대화 기록이 /api/chat 에도 가므로)
+        parsed.messages = parsed.messages.map((m) => ({ ...m, content: m.content.replaceAll("펭이", CHARACTER_NAME) }));
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate once from localStorage
+        setState(parsed);
+      }
     } catch {}
     setReady(true);
   }, []);
