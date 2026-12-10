@@ -185,7 +185,19 @@ async function searchWithTs(corpus: Corpus, queries: string[], topK: number): Pr
 // ---------------------------------------------------------------------------
 // 2. CLI
 
-const run = promisify(execFile);
+const execFileAsync = promisify(execFile);
+
+/** Run the CLI; a call killed by its timeout reports that instead of "Command failed". */
+async function run(args: string[], options: { cwd: string; maxBuffer: number; timeout: number }, what: string) {
+  try {
+    return await execFileAsync(process.execPath, args, options);
+  } catch (err) {
+    if ((err as { killed?: boolean }).killed) {
+      throw new AutoRAGTimeoutError(`${what} timed out after ${options.timeout / 1000}s`);
+    }
+    throw err;
+  }
+}
 
 async function searchWithCli(corpus: Corpus, queries: string[], topK: number): Promise<SearchHit[] | null> {
   // Run the CLI's JS entry with our own node binary: no shell, so Korean
@@ -197,7 +209,7 @@ async function searchWithCli(corpus: Corpus, queries: string[], topK: number): P
   // execFile kills the child when the timeout passes, so a stalled CLI cannot hang the request.
   const options = { cwd: WORKSPACE, maxBuffer: 20 * 1024 * 1024 };
   // `lite retrieve --refresh` does not build a first index, so refresh explicitly.
-  await run(process.execPath, [cli, "lite", "refresh", ...paths], { ...options, timeout: REFRESH_TIMEOUT_MS });
+  await run([cli, "lite", "refresh", ...paths], { ...options, timeout: REFRESH_TIMEOUT_MS }, "AutoRAG CLI refresh");
 
   const hits: SearchHit[] = [];
   for (const query of queries) {
@@ -206,7 +218,7 @@ async function searchWithCli(corpus: Corpus, queries: string[], topK: number): P
       "--json", "--top-k", String(topK), "--scope", `/${corpus}`,
       ...paths,
     ];
-    const { stdout } = await run(process.execPath, args, { ...options, timeout: RETRIEVE_TIMEOUT_MS });
+    const { stdout } = await run(args, { ...options, timeout: RETRIEVE_TIMEOUT_MS }, "AutoRAG CLI retrieve");
     const envelope = JSON.parse(stdout) as { ok: boolean; results?: RetrievalResult[] };
     if (!envelope.ok) throw new Error("autorag lite retrieve failed");
     hits.push(...(envelope.results ?? []).map(toHit));
