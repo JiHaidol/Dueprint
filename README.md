@@ -8,8 +8,11 @@
 
 말로 하는 상담 → 증거 자동 찾기 → 받을 돈 계산 → 노동청 진정서 초안까지
 
+### 🌐 [dueprint.vercel.app](https://dueprint.vercel.app) 에서 바로 써 보세요
+
 <br />
 
+[![Vercel](https://img.shields.io/badge/Vercel-deployed-000000?logo=vercel&logoColor=white)](https://dueprint.vercel.app)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-24-5FA04E?logo=nodedotjs&logoColor=white)
@@ -36,6 +39,7 @@
 - [AutoRAG Agent 사용 위치](#-autorag-agent-사용-위치)
 - [법 조문 데이터와 계산 규칙](#%EF%B8%8F-법-조문-데이터와-계산-규칙)
 - [아키텍처](#%EF%B8%8F-아키텍처)
+- [배포](#-배포)
 - [실행 방법](#-실행-방법)
 - [API](#-api)
 - [폴더 구조](#-폴더-구조)
@@ -80,10 +84,10 @@
 
 ```mermaid
 flowchart LR
-    A["🎙️ 상담<br/>듀와 대화"] --> B["📎 증거 올리기<br/>카톡 · 문자 · 사진"]
-    B --> C["🔎 증거 자동 찾기<br/>AutoRAG Agent"]
-    C --> D["🧮 받을 돈 계산<br/>+ 타임라인"]
-    D --> E["📄 진정서 초안<br/>PDF 저장"]
+    A["1. 상담<br/>듀와 대화"] --> B["2. 증거 올리기<br/>카톡·문자·사진"]
+    B --> C["3. 자동 찾기<br/>AutoRAG"]
+    C --> D["4. 받을 돈<br/>계산·타임라인"]
+    D --> E["5. 진정서<br/>PDF 저장"]
 ```
 
 | 단계 | 화면 | 사용하는 API |
@@ -104,7 +108,7 @@ flowchart LR
 | **qwen4-max** | 진정서 작성, 급여 캡처·근무표 사진 읽기 | `/api/complaint`, `/api/extract`(이미지) |
 | **qwen-audio-3.1-tts-flash** | 상담 도우미 듀의 한국어 목소리 | `/api/tts` |
 | **qwen-audio-3.1-asr-flash** | 사용자 음성 입력 인식 | `/api/asr` |
-| Qwen3-Embedding-0.6B | AutoRAG 로컬 임베딩 (MinSync가 내 PC에서 실행) | AutoRAG Agent 내부 |
+| Qwen3-Embedding-0.6B | AutoRAG 로컬 임베딩 (로컬 실행 시 MinSync가 내 PC에서 실행) | AutoRAG Agent 내부 |
 
 <details>
 <summary><b>모델을 쓰면서 조정한 것</b></summary>
@@ -123,7 +127,11 @@ API 키와 Base URL은 `.env.local`에만 넣고, 저장소에는 올리지 않�
 ## 🔎 AutoRAG Agent 사용 위치
 
 [AutoRAG Agent](https://github.com/Marker-Inc-Korea/AutoRAG)(`@autorag/librarian`)를 **TypeScript API로 앱 안에 붙여** 두 가지 문서 묶음을 검색합니다.
-문서는 내 PC에서 임베딩되고 검색되므로 **개인 기록이 밖으로 나가지 않습니다.**
+로컬에서 실행하면 문서가 내 PC에서 임베딩되고 검색되므로 **개인 기록이 밖으로 나가지 않습니다.**
+
+> [!NOTE]
+> Vercel 배포판에는 AutoRAG 패키지(MinSync 로컬 엔진 포함)가 들어가지 않아, 같은 기능을 **키워드 검색**으로 제공합니다.
+> AutoRAG Agent로 동작하는 모습은 [로컬 실행](#-실행-방법)에서 볼 수 있습니다. 자세한 차이는 [배포](#-배포)를 보세요.
 
 | 어디서 | 무엇을 검색 | 검색 범위 | 코드 |
 |---|---|---|---|
@@ -133,15 +141,15 @@ API 키와 Base URL은 `.env.local`에만 넣고, 저장소에는 올리지 않�
 | 🔥 **워밍업** (`GET /api/search`) | 상담 화면에 들어오면 미리 인덱싱해서 첫 검색을 빠르게 | 전체 | [`src/lib/autorag.ts`](src/lib/autorag.ts) |
 
 ```mermaid
-flowchart LR
-    U["올린 증거<br/>(카톡 · 문자 · 사진 글자)"] --> E[".dueprint/evidence"]
-    L["src/data/laws.json<br/>(법 조문 24건)"] --> W[".dueprint/laws"]
-    E --> R[("AutoRAG Agent<br/>하나의 로컬 인덱스")]
+flowchart TB
+    U["올린 증거<br/>카톡·문자·사진"] --> E["evidence 폴더"]
+    L["법 조문 24건<br/>laws.json"] --> W["laws 폴더"]
+    E --> R[("AutoRAG Agent<br/>로컬 인덱스")]
     W --> R
-    R -->|"scope: /evidence"| S["/api/search<br/>증거 자동 찾기"]
-    R -->|"scope: /laws"| F["/api/law · /api/complaint<br/>관련 법 찾기 · 근거 조문"]
-    S --> Q["qwen3.8-flash<br/>증거 카드로 정리"]
-    F --> Q2["qwen3.8-flash / qwen4-max<br/>찾은 조문만 근거로 작성"]
+    R -->|"/evidence"| S["/api/search<br/>증거 찾기"]
+    R -->|"/laws"| F["/api/law<br/>/api/complaint"]
+    S --> Q["qwen3.8-flash<br/>증거 카드 정리"]
+    F --> Q2["Qwen<br/>조문 근거로 작성"]
 ```
 
 **검색 엔진 순서** (`src/lib/autorag.ts`): AutoRAG가 없거나 멈춰도 데모가 끝까지 진행되도록 했습니다.
@@ -189,13 +197,13 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    subgraph Browser["🖥️ 브라우저 (Next.js App Router)"]
-        UI["화면: 상담 · 결과 · 진정서<br/>듀 캐릭터 립싱크 (Web Audio)"]
-        LS[("React state<br/>+ localStorage")]
-        FB["대체 동작<br/>speechSynthesis · Web Speech API · 기본 진정서"]
+    subgraph Browser["브라우저"]
+        UI["화면<br/>상담·결과·진정서"]
+        LS[("state<br/>localStorage")]
+        FB["대체 동작<br/>브라우저 음성<br/>기본 진정서"]
     end
 
-    subgraph Server["⚙️ Next.js API Routes (로컬 실행)"]
+    subgraph Server["Next.js API"]
         CHAT["/api/chat"]
         EXT["/api/extract"]
         SRCH["/api/search"]
@@ -203,27 +211,47 @@ flowchart TB
         COMP["/api/complaint"]
         TTS["/api/tts"]
         ASR["/api/asr"]
-        WAGE["lib/wage.ts<br/>받을 돈 계산"]
+        WAGE["wage.ts<br/>받을 돈 계산"]
     end
 
-    subgraph Local["💻 내 PC"]
-        AR[("AutoRAG Agent<br/>+ MinSync 로컬 임베딩")]
-        DATA["src/data/laws.json"]
+    subgraph Search["검색"]
+        AR[("AutoRAG Agent<br/>로컬 실행")]
+        KW["키워드 검색<br/>Vercel 배포판"]
+        DATA["laws.json<br/>법 조문 24건"]
     end
 
-    QWEN["☁️ Qwen API<br/>qwen3.8-flash · qwen4-max<br/>TTS · ASR"]
+    QWEN["Qwen API<br/>flash · max<br/>TTS · ASR"]
 
     UI --> CHAT & EXT & SRCH & COMP & TTS & ASR
     UI --> LS
     UI -.->|실패 시| FB
     SRCH & LAW & COMP --> AR
-    DATA --> AR
+    SRCH & LAW & COMP -.-> KW
+    DATA --> AR & KW
     COMP --> WAGE
     CHAT & EXT & SRCH & LAW & COMP & TTS & ASR --> QWEN
 ```
 
-- 배포하지 않고 **노트북에서 로컬로 실행**합니다. 데이터베이스 없이 브라우저 상태와 localStorage만 씁니다.
-- 검색과 인덱싱은 내 PC 안에서 이뤄지고, 외부로 나가는 것은 Qwen API 호출뿐입니다.
+- 화면과 API는 **Vercel**에 배포되어 있고, 같은 코드를 노트북에서 로컬로도 실행할 수 있습니다.
+- 데이터베이스 없이 브라우저 상태와 localStorage만 씁니다. 서버에 사용자 기록을 저장하지 않습니다.
+- 검색은 로컬 실행에서는 AutoRAG Agent가, 배포판에서는 키워드 검색이 맡습니다. 둘 다 같은 API 응답 형식을 씁니다(`engine` 값만 다름).
+
+<br />
+
+## 🌐 배포
+
+**서비스 주소: https://dueprint.vercel.app** (Vercel)
+
+| | Vercel 배포판 | 로컬 실행 |
+|---|---|---|
+| 접속 | 브라우저로 바로 | `npm run dev` 후 `localhost:3000` |
+| Qwen 모델 (상담·추출·진정서·음성) | ✅ | ✅ |
+| 증거 자동 찾기 · 관련 법 찾기 | 키워드 검색 (`engine: "keyword"`) | **AutoRAG Agent** (`engine: "autorag-ts"`) |
+| 작업 폴더 | 서버 임시 폴더 (`/tmp/dueprint`) | 프로젝트의 `.dueprint/` |
+| 개인 기록 | 검색용 사본이 서버 임시 폴더에 잠시 저장됨 (다음 검색 때 교체·삭제) | 내 PC 밖으로 나가지 않음 (Qwen 호출 제외) |
+
+- Vercel 서버는 프로젝트 폴더가 읽기 전용이라, 검색용 작업 폴더를 임시 폴더에 만듭니다 (`VERCEL` 환경 변수로 판단, `DUEPRINT_WORKSPACE`로 직접 지정 가능).
+- Vercel 환경 변수에 `QWEN_API_KEY`, `QWEN_BASE_URL`을 넣어야 합니다. 키는 저장소에 올리지 않습니다.
 
 <br />
 
@@ -274,6 +302,7 @@ QWEN_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1
 | `AUTORAG_PACKAGE_DIR` | 전역 npm 설치 위치 | AutoRAG 패키지 경로 |
 | `AUTORAG_MODE` | (없음) | `cli`이면 CLI를 먼저 시도 |
 | `AUTORAG_REFRESH_TIMEOUT_MS` / `AUTORAG_RETRIEVE_TIMEOUT_MS` | `45000` / `15000` | AutoRAG 인덱싱·검색 제한 시간 |
+| `DUEPRINT_WORKSPACE` | 로컬: `.dueprint/` · Vercel: `/tmp/dueprint` | 검색용 작업 폴더 위치 |
 
 </details>
 
