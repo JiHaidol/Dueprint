@@ -54,6 +54,16 @@ const docIdFromPath = (p: string) => path.basename(p).split("__")[0];
 // ~/.autorag/config.json, whose excludePaths can cover this project folder and
 // silently drop every document (they are logged as "user-excluded").
 const CONFIG_PATH = path.join(WORKSPACE, "autorag.config.json");
+
+/**
+ * KakaoTalk datasource: AutoRAG searches the user's own KakaoTalk chats through
+ * the external `lazykatok` CLI, which syncs the KakaoTalk app's local database
+ * into an encrypted local archive. lazykatok runs on Apple Silicon macOS only,
+ * and it reads personal chats, so it is opt-in: AUTORAG_KAKAO=1.
+ */
+export const KAKAO_ENABLED = process.env.AUTORAG_KAKAO === "1";
+const KAKAO_ID = "kakao";
+
 const CONFIG = {
   searchPaths: CORPORA.map(dirOf),
   workspacePath: WORKSPACE,
@@ -61,6 +71,11 @@ const CONFIG = {
   minSync: { enabled: true, autoInstall: true },
   // dupey is not installed by the npm package; skip its duplicate scan.
   excludeExactDuplicates: false,
+  ...(KAKAO_ENABLED && {
+    datasources: {
+      [KAKAO_ID]: { connector: process.env.LAZYKATOK_BIN ? { binaryPath: process.env.LAZYKATOK_BIN } : {} },
+    },
+  }),
 };
 
 async function ensureDirs() {
@@ -119,6 +134,11 @@ type AutoRAGLite = {
   retrieve(
     query: string,
     options?: { topK?: number; scope?: string },
+  ): Promise<{ results: RetrievalResult[] }>;
+  searchSelected(
+    query: string,
+    selection: { datasourceIds?: string[]; local?: boolean },
+    options?: { topK?: number },
   ): Promise<{ results: RetrievalResult[] }>;
 };
 type LibrarianModule = {
@@ -286,6 +306,45 @@ function searchWithKeywords(docs: CorpusDoc[], queries: string[], topK: number):
 }
 
 // ---------------------------------------------------------------------------
+// KakaoTalk datasource (lazykatok)
+
+/** One chat window AutoRAG found in the user's KakaoTalk. */
+export type KakaoHit = { chatName?: string; startedAt?: string; content: string; score: number };
+
+/**
+ * Search the user's KakaoTalk chats for each query. Returns null when the
+ * datasource is off or AutoRAG is not installed; throws when lazykatok fails.
+ */
+export async function searchKakao(queries: string[], topK = 5): Promise<KakaoHit[] | null> {
+  if (!KAKAO_ENABLED) return null;
+  const engine = await getLite();
+  if (!engine) return null;
+  // The first refresh runs `lazykatok sync`; if it is slow, search what is archived.
+  await refreshOnce(engine).catch((err) => {
+    if (!(err instanceof AutoRAGTimeoutError)) throw err;
+  });
+  const batches = await withTimeout(
+    Promise.all(queries.map((q) => engine.searchSelected(q, { datasourceIds: [KAKAO_ID] }, { topK }))),
+    RETRIEVE_TIMEOUT_MS,
+    "AutoRAG KakaoTalk search",
+  );
+  const seen = new Set<string>();
+  const hits: KakaoHit[] = [];
+  for (const r of batches.flatMap((b) => b.results)) {
+    if (seen.has(r.source)) continue; // the same chat window found by several queries
+    seen.add(r.source);
+    const { chatName, startedAt } = r.metadata ?? {};
+    hits.push({
+      chatName: typeof chatName === "string" ? chatName : undefined,
+      startedAt: typeof startedAt === "string" ? startedAt : undefined,
+      content: r.content,
+      score: r.score,
+    });
+  }
+  return hits;
+}
+
+// ---------------------------------------------------------------------------
 
 /**
  * Sync `docs` into the corpus and search it for each query. Never throws for a
@@ -335,6 +394,8 @@ export type WarmUpStatus = {
   /** ready: index built · indexing: still running in the background, call again · unavailable: keyword only */
   status: "ready" | "indexing" | "unavailable";
   ms: number;
+  /** The KakaoTalk datasource is on, so search works without uploads. */
+  kakao: boolean;
   error?: string;
 };
 
@@ -345,17 +406,17 @@ export async function warmUp(): Promise<WarmUpStatus> {
   try {
     const engine = await getLite();
     if (!engine) {
-      return { engine: "keyword", status: "unavailable", ms: elapsed(), error: "@autorag/librarian not installed" };
+      return { engine: "keyword", status: "unavailable", ms: elapsed(), kakao: false, error: "@autorag/librarian not installed" };
     }
     await refreshOnce(engine);
-    return { engine: "autorag-ts", status: "ready", ms: elapsed() };
+    return { engine: "autorag-ts", status: "ready", ms: elapsed(), kakao: KAKAO_ENABLED };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
     if (err instanceof AutoRAGTimeoutError) {
-      return { engine: "autorag-ts", status: "indexing", ms: elapsed(), error };
+      return { engine: "autorag-ts", status: "indexing", ms: elapsed(), kakao: KAKAO_ENABLED, error };
     }
     lite = null;
-    return { engine: "keyword", status: "unavailable", ms: elapsed(), error };
+    return { engine: "keyword", status: "unavailable", ms: elapsed(), kakao: false, error };
   }
 }
 
