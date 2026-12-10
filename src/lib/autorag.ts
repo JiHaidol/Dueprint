@@ -286,19 +286,33 @@ export async function searchCorpus(
  * Load AutoRAG and build the index once, so the first refresh's MinSync binary
  * download happens before the demo, not during it.
  */
-export async function warmUp(): Promise<{ engine: SearchEngine; error?: string }> {
+export type WarmUpStatus = {
+  engine: SearchEngine;
+  /** ready: index built · indexing: still running in the background, call again · unavailable: keyword only */
+  status: "ready" | "indexing" | "unavailable";
+  ms: number;
+  error?: string;
+};
+
+export async function warmUp(): Promise<WarmUpStatus> {
+  const started = Date.now();
+  const elapsed = () => Date.now() - started;
   await ensureDirs();
   try {
     const engine = await getLite();
-    if (engine) {
-      await engine.refresh(false);
-      return { engine: "autorag-ts" };
+    if (!engine) {
+      return { engine: "keyword", status: "unavailable", ms: elapsed(), error: "@autorag/librarian not installed" };
     }
+    await refreshOnce(engine);
+    return { engine: "autorag-ts", status: "ready", ms: elapsed() };
   } catch (err) {
+    const error = err instanceof Error ? err.message : String(err);
+    if (err instanceof AutoRAGTimeoutError) {
+      return { engine: "autorag-ts", status: "indexing", ms: elapsed(), error };
+    }
     lite = null;
-    return { engine: "keyword", error: err instanceof Error ? err.message : String(err) };
+    return { engine: "keyword", status: "unavailable", ms: elapsed(), error };
   }
-  return { engine: "keyword", error: "@autorag/librarian not installed" };
 }
 
 /** Fill in `line` for hits AutoRAG did not locate, by finding the chunk in the document. */
