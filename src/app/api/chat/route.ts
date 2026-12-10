@@ -72,6 +72,51 @@ function cleanUpdates(updates: unknown): CaseInfo {
   return out as CaseInfo;
 }
 
+const MAX_TURNS = 12;
+
+type Turn = { reply: string; updates?: unknown };
+
+/**
+ * Pull {reply, updates} out of what the model returned. Besides the asked-for
+ * object it has answered with a JSON string, [{"type":"text","text":…}] and
+ * [{"name":…,"value":"{\"reply\":…}"}]; unwrap those instead of giving up.
+ */
+function toTurn(value: unknown): Turn | null {
+  if (typeof value === "string") {
+    try {
+      return toTurn(JSON.parse(value));
+    } catch {
+      return value.trim() ? { reply: value } : null;
+    }
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const turn = toTurn(item);
+      if (turn?.updates !== undefined) return turn; // prefer the element carrying updates
+    }
+    for (const item of value) {
+      const turn = toTurn(item);
+      if (turn) return turn;
+    }
+    return null;
+  }
+  if (value && typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    if (typeof o.reply === "string" && o.reply.trim()) return { reply: o.reply, updates: o.updates };
+    if (typeof o.text === "string" && o.text.trim()) return { reply: o.text };
+    if (typeof o.value === "string") return toTurn(o.value);
+  }
+  return null;
+}
+
+/** "사용자: …" / "듀: …" lines for the last MAX_TURNS messages. */
+function transcript(messages: ChatMessage[]) {
+  return messages
+    .slice(-MAX_TURNS)
+    .map((m) => `${m.role === "user" ? "사용자" : CHARACTER_NAME}: ${m.content.replace(/\s+/g, " ").trim()}`)
+    .join("\n");
+}
+
 export async function POST(req: Request) {
   try {
     assertQwenKey();
@@ -82,20 +127,28 @@ export async function POST(req: Request) {
     const messages = Array.isArray(body.messages) ? body.messages : [];
     const caseInfo: CaseInfo = body.caseInfo ?? {};
 
-    const history =
+    // The conversation goes in as one transcript, not as chat turns: with the
+    // earlier assistant turns as plain sentences, the model copied that style
+    // and answered "안녕? 너 이름은 뭐야?" with an array instead of {reply, updates}.
+    const turn =
       messages.length > 0
-        ? messages.map((m) => ({ role: m.role, content: m.content }))
-        : [{ role: "user" as const, content: "(상담 시작. 인사하고 첫 질문을 해 줘)" }];
+        ? `지금까지의 대화 (최근 ${Math.min(messages.length, MAX_TURNS)}개):\n${transcript(messages)}\n\n위 대화의 마지막 사용자 말에 답해 주세요.`
+        : "(상담 시작. 인사하고 첫 질문을 해 줘)";
 
-    const result = await chatJSON<{ reply?: string; updates?: unknown }>([
-      { role: "system", content: systemPrompt(caseInfo, missingFields(caseInfo)) },
-      ...history,
-    ]);
+    const raw = await chatJSON<unknown>(
+      [
+        { role: "system", content: systemPrompt(caseInfo, missingFields(caseInfo)) },
+        { role: "user", content: turn },
+      ],
+      // No sentence to say at all → chatJSON retries once with thinking.
+      { expect: (value) => toTurn(value) !== null },
+    );
+    const result = toTurn(raw);
 
-    const merged = { ...caseInfo, ...cleanUpdates(result.updates) };
+    const merged = { ...caseInfo, ...cleanUpdates(result?.updates) };
     const missing = missingFields(merged);
     return Response.json({
-      message: result.reply?.trim() || "죄송해요, 다시 한 번 말씀해 주시겠어요?",
+      message: result?.reply.trim() || "죄송해요, 다시 한 번 말씀해 주시겠어요?",
       caseInfo: merged,
       missing,
       done: missing.length === 0,
