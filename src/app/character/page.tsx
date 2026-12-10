@@ -4,10 +4,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Penguin } from "@/components/character/penguin";
 import { useSpeaker } from "@/components/character/use-speaker";
+import { CHARACTER_NAME } from "@/lib/character";
 
 // 캐릭터 단독 테스트 페이지: /character
 const SAMPLE =
-  "안녕하세요, 저는 Dueprint 상담 도우미 펭이야. 카톡에서 시급 약속 메시지랑 미지급 대화 세 개를 찾았어요.";
+  `안녕하세요, 저는 Dueprint 상담 도우미 ${CHARACTER_NAME}야. 카톡에서 시급 약속 메시지랑 미지급 대화 세 개를 찾았어요.`;
 
 export default function CharacterTest() {
   const { analyser, speaking, play, speakWithBrowser, stop } = useSpeaker();

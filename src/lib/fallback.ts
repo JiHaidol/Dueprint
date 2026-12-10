@@ -4,9 +4,10 @@
 import { parseKakao } from "./kakao";
 import type { CaseInfo, ComplaintDraft, Evidence, EvidenceKind, EvidenceSource } from "./types";
 import { calculateWage } from "./wage";
+import { CHARACTER_NAME } from "./character";
 
 export const GREETING =
-  "안녕하세요! 저는 Dueprint 상담 도우미 펭이예요. 못 받은 돈, 같이 찾아봐요! 어디에서 일하셨어요?";
+  `안녕하세요! 저는 Dueprint 상담 도우미 ${CHARACTER_NAME}예요. 못 받은 돈, 같이 찾아봐요! 어디에서 일하셨어요?`;
 
 export const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
 
