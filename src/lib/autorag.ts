@@ -131,12 +131,53 @@ function getLite() {
   return lite;
 }
 
+// AutoRAG calls can stall (e.g. the first MinSync download or indexing) without
+// ever rejecting, which used to hang the request. Every call is time-limited;
+// a refresh that runs over keeps going in the background and is reused.
+const ms = (name: string, fallback: number) => Number(process.env[name]) || fallback;
+const REFRESH_TIMEOUT_MS = ms("AUTORAG_REFRESH_TIMEOUT_MS", 45_000);
+const RETRIEVE_TIMEOUT_MS = ms("AUTORAG_RETRIEVE_TIMEOUT_MS", 15_000);
+
+export class AutoRAGTimeoutError extends Error {}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new AutoRAGTimeoutError(`${what} timed out after ${timeoutMs / 1000}s`)), timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** The in-flight index refresh, shared by every caller until it settles. */
+let refreshing: Promise<unknown> | null = null;
+
+function refreshOnce(engine: AutoRAGLite) {
+  if (!refreshing) {
+    const started = Date.now();
+    refreshing = engine
+      .refresh(false)
+      .then(
+        () => console.info(`[autorag] refresh done in ${Date.now() - started}ms`),
+        (err) => {
+          console.warn(`[autorag] refresh failed after ${Date.now() - started}ms:`, err);
+          throw err;
+        },
+      )
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  return withTimeout(refreshing, REFRESH_TIMEOUT_MS, "AutoRAG refresh");
+}
+
 async function searchWithTs(corpus: Corpus, queries: string[], topK: number): Promise<SearchHit[] | null> {
   const engine = await getLite();
   if (!engine) return null;
-  await engine.refresh(false);
-  const batches = await Promise.all(
-    queries.map((q) => engine.retrieve(q, { topK, scope: `/${corpus}` })),
+  await refreshOnce(engine);
+  const batches = await withTimeout(
+    Promise.all(queries.map((q) => engine.retrieve(q, { topK, scope: `/${corpus}` }))),
+    RETRIEVE_TIMEOUT_MS,
+    "AutoRAG retrieve",
   );
   return batches.flatMap((b) => b.results.map(toHit));
 }
