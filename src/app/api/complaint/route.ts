@@ -13,7 +13,7 @@ import { calculateWage, LAW } from "@/lib/wage";
 // The UI prints it with print CSS + window.print().
 
 const DISCLAIMER =
-  "이 문서는 받을돈 상담 도우미가 입력 내용을 바탕으로 만든 초안이며 법률 자문이 아닙니다. 제출 전 내용을 확인하고, 필요하면 노동청(국번 없이 1350) 또는 대한법률구조공단(132)에 상담하세요.";
+  "이 문서는 Dueprint 상담 도우미가 입력 내용을 바탕으로 만든 초안이며 법률 자문이 아닙니다. 제출 전 내용을 확인하고, 필요하면 노동청(국번 없이 1350) 또는 대한법률구조공단(132)에 상담하세요.";
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
