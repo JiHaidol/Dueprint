@@ -1,11 +1,16 @@
 "use client";
 
-import { ArrowRight, Calculator, Check, MessageCircle, ScanSearch } from "lucide-react";
+import { ArrowRight, Calculator, Check, ExternalLink, MessageCircle, ScanSearch } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Disclaimer, Logo } from "@/components/app-header";
+import { CalcFlow } from "@/components/calc-flow";
 import { useCase } from "@/components/case-provider";
 import { Penguin } from "@/components/character/penguin";
 import { CHARACTER_NAME } from "@/lib/character";
+import { won } from "@/lib/fallback";
+import { LAW_ARTICLES, LAWS_FETCHED_AT, LAWS_SOURCE } from "@/lib/law-data";
+import { MOCK_CASE, MOCK_EVIDENCE, MOCK_SOURCES } from "@/lib/mock";
+import { calculateWage } from "@/lib/wage";
 
 const FEATURES = [
   {
@@ -32,6 +37,16 @@ const STEPS = [
   { title: "진정서 초안", body: "노동청에 낼 진정서 초안을 PDF로 저장해요." },
 ];
 
+// 예시 사례 (행복분식)를 실제 계산 코드로 돌린 결과: 홈의 흐름도와 숫자가 결과 화면과 같다.
+const DEMO_PAY = calculateWage(MOCK_CASE, MOCK_EVIDENCE);
+const DEMO_LAWS = new Set(DEMO_PAY.items.flatMap((i) => i.legalBasis));
+
+/** 법 이름별로 묶은 조문 (laws.json 순서 유지) */
+const LAW_GROUPS = [...new Set(LAW_ARTICLES.map((a) => a.law))].map((law) => ({
+  law,
+  articles: LAW_ARTICLES.filter((a) => a.law === law),
+}));
+
 export default function Home() {
   const router = useRouter();
   const { loadDemo, reset } = useCase();
@@ -50,6 +65,8 @@ export default function Home() {
             <Logo />
             <nav className="hidden items-center gap-6 text-[13px] text-muted-foreground md:flex">
               <a href="#features" className="transition-colors hover:text-foreground">서비스</a>
+              <a href="#flow" className="transition-colors hover:text-foreground">계산 과정</a>
+              <a href="#laws" className="transition-colors hover:text-foreground">법 조문</a>
               <a href="#how" className="transition-colors hover:text-foreground">진행 방법</a>
               <button type="button" onClick={() => start(true)} className="transition-colors hover:text-foreground">
                 예시 사례
@@ -155,6 +172,91 @@ export default function Home() {
               </article>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* 계산 과정 */}
+      <section id="flow" className="scroll-mt-14 border-t border-border">
+        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+          <p className="text-[13px] font-semibold text-primary">계산 과정</p>
+          <h2 className="mt-2 text-2xl font-bold tracking-tight text-foreground">카톡 대화가 받을 돈이 되기까지</h2>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+            예시 사례({MOCK_CASE.workplace})를 실제 계산 그대로 보여 드려요. 모든 금액에는 근거가 된 증거와 법 조문이 이어져 있어요.
+          </p>
+
+          <ol className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-4">
+            {[
+              { value: `${MOCK_SOURCES.length}개`, label: "올린 카톡 대화" },
+              { value: `${MOCK_EVIDENCE.length}건`, label: "AutoRAG가 찾은 증거" },
+              { value: `${DEMO_LAWS.size}개`, label: `법 조문 ${LAW_ARTICLES.length}개 중 적용` },
+              { value: won(DEMO_PAY.unpaid), label: "받아야 할 돈" },
+            ].map((s, i) => (
+              <li key={s.label} className="relative bg-card p-5">
+                <span className="text-xs font-semibold text-muted-foreground tabular-nums">{i + 1}</span>
+                <p className="mt-2 text-xl font-bold tracking-tight text-foreground tabular-nums">{s.value}</p>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">{s.label}</p>
+                {i < 3 && (
+                  <ArrowRight
+                    aria-hidden
+                    className="absolute top-1/2 -right-2.5 z-10 hidden size-5 -translate-y-1/2 rounded-full border border-border bg-background p-0.5 text-muted-foreground lg:block"
+                  />
+                )}
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-6 rounded-xl border border-border bg-card p-5 sm:p-6">
+            <CalcFlow pay={DEMO_PAY} evidence={MOCK_EVIDENCE} />
+          </div>
+        </div>
+      </section>
+
+      {/* 법 조문 */}
+      <section id="laws" className="scroll-mt-14 border-t border-border bg-card">
+        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+          <p className="text-[13px] font-semibold text-primary">법 조문</p>
+          <h2 className="mt-2 text-2xl font-bold tracking-tight text-foreground">
+            AI 기억이 아니라, 저장해 둔 법 조문으로 답해요
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            {LAWS_SOURCE}에서 가져온 조문 {LAW_ARTICLES.length}개를 원문 그대로 저장해 두고, 상담·계산·진정서의 모든 법적 설명은
+            이 중 하나를 근거로 달아요. 관련 조문은 AutoRAG Agent가 찾아요.
+          </p>
+          <div className="mt-10 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {LAW_GROUPS.map((g) => (
+              <article key={g.law} className="rounded-xl border border-border bg-background p-4">
+                <h3 className="flex items-baseline justify-between text-[15px] font-semibold text-foreground">
+                  {g.law}
+                  <span className="text-xs font-normal text-muted-foreground tabular-nums">{g.articles.length}개</span>
+                </h3>
+                <ul className="mt-3 flex flex-col gap-0.5">
+                  {g.articles.map((a) => (
+                    <li key={a.id}>
+                      <a
+                        href={a.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={a.text}
+                        className="group flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors hover:bg-secondary"
+                      >
+                        <span className="shrink-0 font-medium text-foreground tabular-nums">
+                          {a.article || a.id}
+                        </span>
+                        <span className="truncate text-muted-foreground">{a.title}</span>
+                        {DEMO_LAWS.has(a.id) && (
+                          <span className="shrink-0 rounded bg-accent px-1.5 py-px text-[10px] font-semibold text-accent-foreground">
+                            예시에 적용
+                          </span>
+                        )}
+                        <ExternalLink className="ml-auto size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+          <p className="mt-4 text-xs text-muted-foreground">조문 기준일 {LAWS_FETCHED_AT} · 조문을 누르면 {LAWS_SOURCE} 원문이 열려요</p>
         </div>
       </section>
 
