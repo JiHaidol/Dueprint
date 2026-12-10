@@ -1,3 +1,4 @@
+import { CHARACTER_NAME } from "@/lib/character";
 import { assertQwenKey, dashscope, errorResponse, MODELS, QwenError } from "@/lib/qwen";
 
 // POST /api/asr  (multipart/form-data)
@@ -7,6 +8,25 @@ import { assertQwenKey, dashscope, errorResponse, MODELS, QwenError } from "@/li
 // On failure the UI keeps the text input (or Web Speech API) as fallback.
 
 const MAX_BYTES = 10 * 1024 * 1024;
+
+// Recognition biasing. Measured with TTS audio: without it "듀야" came back as
+// "듀아" and "주휴수당" as "주요 수당"/"주유수당"; weight 4~5 hotwords did not fix
+// 주휴수당, super hotwords (50, max 50 per request) did. Hangul hotwords ≤ 15 chars.
+const HOTWORDS: Record<string, number> = {
+  [CHARACTER_NAME]: 50,
+  [`${CHARACTER_NAME}야`]: 50,
+  주휴수당: 50,
+  Dueprint: 4,
+  진정서: 4,
+  임금체불: 4,
+  노동청: 4,
+  대지급금: 4,
+  최저임금: 4,
+  퇴직금: 4,
+};
+
+// Context message placed before the audio (≤ 400 chars per turn).
+const CONTEXT = `상담 도우미 이름은 ${CHARACTER_NAME}예요. 사용자는 "${CHARACTER_NAME}야", "${CHARACTER_NAME}"라고 불러요. 임금체불 상담 용어: 주휴수당, 진정서, 노동청, 대지급금, 최저임금, 퇴직금, 근로계약서.`;
 
 /** DashScope `parameters.format` from the browser's MIME type. */
 function formatOf(mime: string, name: string) {
@@ -36,13 +56,14 @@ export async function POST(req: Request) {
       model: MODELS.asr,
       input: {
         messages: [
+          { role: "user", content: [{ type: "input_text", text: CONTEXT }] },
           {
             role: "user",
             content: [{ type: "input_audio", input_audio: { data: `data:${mime};base64,${base64}` } }],
           },
         ],
       },
-      parameters: { format: formatOf(mime, name), language_hints: ["ko"] },
+      parameters: { format: formatOf(mime, name), language_hints: ["ko"], vocabulary: HOTWORDS },
     });
 
     return Response.json({ text: result.output?.text?.trim() ?? "" });
