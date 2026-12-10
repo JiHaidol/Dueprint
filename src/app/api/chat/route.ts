@@ -72,6 +72,16 @@ function cleanUpdates(updates: unknown): CaseInfo {
   return out as CaseInfo;
 }
 
+const MAX_TURNS = 12;
+
+/** "사용자: …" / "듀: …" lines for the last MAX_TURNS messages. */
+function transcript(messages: ChatMessage[]) {
+  return messages
+    .slice(-MAX_TURNS)
+    .map((m) => `${m.role === "user" ? "사용자" : CHARACTER_NAME}: ${m.content.replace(/\s+/g, " ").trim()}`)
+    .join("\n");
+}
+
 export async function POST(req: Request) {
   try {
     assertQwenKey();
@@ -82,14 +92,17 @@ export async function POST(req: Request) {
     const messages = Array.isArray(body.messages) ? body.messages : [];
     const caseInfo: CaseInfo = body.caseInfo ?? {};
 
-    const history =
+    // The conversation goes in as one transcript, not as chat turns: with the
+    // earlier assistant turns as plain sentences, the model copied that style
+    // and answered "안녕? 너 이름은 뭐야?" with an array instead of {reply, updates}.
+    const turn =
       messages.length > 0
-        ? messages.map((m) => ({ role: m.role, content: m.content }))
-        : [{ role: "user" as const, content: "(상담 시작. 인사하고 첫 질문을 해 줘)" }];
+        ? `지금까지의 대화 (최근 ${Math.min(messages.length, MAX_TURNS)}개):\n${transcript(messages)}\n\n위 대화의 마지막 사용자 말에 답해 주세요.`
+        : "(상담 시작. 인사하고 첫 질문을 해 줘)";
 
     const result = await chatJSON<{ reply?: string; updates?: unknown }>([
       { role: "system", content: systemPrompt(caseInfo, missingFields(caseInfo)) },
-      ...history,
+      { role: "user", content: turn },
     ]);
 
     const merged = { ...caseInfo, ...cleanUpdates(result.updates) };
