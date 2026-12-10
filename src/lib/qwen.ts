@@ -66,25 +66,53 @@ export function errorResponse(err: unknown) {
  *
  * Thinking is off by default: qwen3.8-flash otherwise thinks first and spent
  * ~7,000 reasoning tokens (~90s) on an 18-line chat extraction vs ~6s without.
+ *
+ * `expect` checks the parsed answer's shape. Without thinking the model
+ * sometimes answers with valid JSON of the wrong shape (e.g. echoing the
+ * reference material as an array), so a failed check retries once with
+ * thinking on before giving up.
  */
 export async function chatJSON<T>(
   messages: ChatCompletionMessageParam[],
-  { model = MODELS.chat, temperature = 0.2, thinking = false } = {},
+  {
+    model = MODELS.chat,
+    temperature = 0.2,
+    thinking = false,
+    expect,
+  }: {
+    model?: string;
+    temperature?: number;
+    thinking?: boolean;
+    expect?: (value: unknown) => boolean;
+  } = {},
 ): Promise<T> {
-  const completion = await getQwen().chat.completions.create({
-    model,
-    messages,
-    temperature,
-    response_format: { type: "json_object" },
-    // DashScope extension, not in the OpenAI SDK types.
-    ...({ enable_thinking: thinking } as object),
-  });
-  const content = completion.choices[0]?.message?.content ?? "";
-  try {
-    return JSON.parse(stripFence(content)) as T;
-  } catch {
-    throw new QwenError(`Model did not return JSON: ${content.slice(0, 200)}`);
+  const attempt = async (withThinking: boolean) => {
+    const completion = await getQwen().chat.completions.create({
+      model,
+      messages,
+      temperature,
+      response_format: { type: "json_object" },
+      // DashScope extension, not in the OpenAI SDK types.
+      ...({ enable_thinking: withThinking } as object),
+    });
+    const content = completion.choices[0]?.message?.content ?? "";
+    try {
+      return { value: JSON.parse(stripFence(content)) as unknown, content };
+    } catch {
+      return { value: undefined, content };
+    }
+  };
+
+  let result = await attempt(thinking);
+  const ok = (value: unknown) => value !== undefined && (!expect || expect(value));
+  if (!ok(result.value) && !thinking) {
+    console.warn(`[qwen] ${model} answered in the wrong shape, retrying with thinking`);
+    result = await attempt(true);
   }
+  if (!ok(result.value)) {
+    throw new QwenError(`Model did not return the expected JSON: ${result.content.slice(0, 200)}`);
+  }
+  return result.value as T;
 }
 
 function stripFence(text: string) {
