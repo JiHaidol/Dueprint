@@ -75,6 +75,8 @@ export type WageLineItem = {
   amount: number;
   /** Evidence backing this line, highlighted while the character explains it. */
   evidenceIds: string[];
+  /** 법 조문 ids (LawArticle.id) this line rests on, e.g. "근로기준법 제55조". */
+  legalBasis: string[];
 };
 
 export type WageCalculation = {
@@ -95,6 +97,10 @@ export type ComplaintDraft = {
   body: string;
   evidenceList: string[];
   calculation: WageCalculation;
+  /** 진정서가 인용한 법 조문 (원문 + 출처 링크), 진정서 끝 "관련 법령"에 표시 */
+  legalBasis: LawArticle[];
+  /** 진정 이후 할 일 안내 (각 문장 끝에 근거 조문 id) */
+  nextSteps: string[];
   disclaimer: string;
 };
 
