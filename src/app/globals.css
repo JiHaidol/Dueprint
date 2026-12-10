@@ -123,6 +123,7 @@
   }
   body {
     @apply bg-background text-foreground;
+    letter-spacing: -0.01em;
   }
   html {
     @apply font-sans;
@@ -138,71 +139,36 @@
   }
 }
 
-/* Dueprint 테마: 밝은 라벤더 바탕 + 인디고→바이올렛 그라데이션 */
+/* Dueprint 테마: 무채색 + 블루 포인트 하나 (토스·Linear 톤) */
 :root {
-  --background: oklch(0.977 0.007 280);
-  --foreground: oklch(0.22 0.055 278);
+  --background: oklch(0.982 0.002 250);
+  --foreground: oklch(0.24 0.012 260);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.055 278);
+  --card-foreground: oklch(0.24 0.012 260);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.055 278);
-  --primary: oklch(0.56 0.215 279);
+  --popover-foreground: oklch(0.24 0.012 260);
+  --primary: oklch(0.56 0.19 262);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.955 0.022 282);
-  --secondary-foreground: oklch(0.36 0.12 279);
-  --muted: oklch(0.962 0.01 280);
-  --muted-foreground: oklch(0.56 0.035 278);
-  --accent: oklch(0.94 0.035 285);
-  --accent-foreground: oklch(0.36 0.12 279);
-  --border: oklch(0.915 0.018 280);
-  --input: oklch(0.9 0.02 280);
-  --ring: oklch(0.56 0.215 279);
-  --radius: 0.875rem;
-  --brand-from: #5b5bf5;
-  --brand-to: #9a6bff;
-  --ink: #16173d;
-}
-
-@utility bg-brand {
-  background-image: linear-gradient(135deg, var(--brand-from), var(--brand-to));
-}
-
-@utility text-brand {
-  background-image: linear-gradient(135deg, var(--brand-from), var(--brand-to));
-  background-clip: text;
-  color: transparent;
-}
-
-/* 레퍼런스의 반투명 카드 */
-@utility glass {
-  background: rgb(255 255 255 / 0.72);
-  backdrop-filter: blur(18px) saturate(1.4);
-  border: 1px solid rgb(255 255 255 / 0.9);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.8) inset,
-    0 12px 40px -12px rgb(76 70 220 / 0.18);
-}
-
-@utility shadow-brand {
-  box-shadow: 0 10px 28px -10px rgb(91 91 245 / 0.6);
-}
-
-/* 페이지 배경의 흐릿한 빛 덩어리 */
-@utility bg-aurora {
-  background:
-    radial-gradient(42rem 28rem at 88% -6%, rgb(154 107 255 / 0.22), transparent 70%),
-    radial-gradient(36rem 26rem at -8% 12%, rgb(91 150 255 / 0.16), transparent 70%),
-    radial-gradient(40rem 30rem at 60% 110%, rgb(91 91 245 / 0.12), transparent 70%),
-    var(--background);
+  --secondary: oklch(0.965 0.004 255);
+  --secondary-foreground: oklch(0.36 0.015 260);
+  --muted: oklch(0.965 0.004 255);
+  --muted-foreground: oklch(0.56 0.012 260);
+  --accent: oklch(0.96 0.018 262);
+  --accent-foreground: oklch(0.45 0.17 262);
+  --destructive: oklch(0.6 0.2 25);
+  --border: oklch(0.925 0.004 255);
+  --input: oklch(0.9 0.006 255);
+  --ring: oklch(0.56 0.19 262);
+  --radius: 0.625rem;
 }
 
 @keyframes card-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(91 91 245 / 0.45);
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 35%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 8px rgb(91 91 245 / 0);
+    box-shadow: 0 0 0 5px color-mix(in oklch, var(--primary) 0%, transparent);
   }
 }
 
@@ -215,15 +181,5 @@
   body {
     background: white !important;
     color: black !important;
-  }
-}
-
-@keyframes float-y {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-10px);
   }
 }

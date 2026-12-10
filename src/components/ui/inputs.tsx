@@ -4,7 +4,7 @@ import { Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const fieldClass =
-  "h-10 w-full rounded-xl border border-input bg-white/80 px-3.5 text-sm shadow-[0_1px_2px_rgb(22_23_61/0.04)] transition outline-none placeholder:text-muted-foreground hover:border-primary/40 focus:border-primary focus:ring-4 focus:ring-primary/15";
+  "h-9 w-full rounded-lg border border-input bg-card px-3 text-sm transition outline-none placeholder:text-muted-foreground/70 hover:border-foreground/20 focus:border-primary focus:ring-3 focus:ring-primary/15";
 
 export function TextInput({
   value,
@@ -49,7 +49,7 @@ export function MoneyInput({
         }}
         className={cn(fieldClass, "pr-9 text-right tabular-nums")}
       />
-      <span className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-sm text-muted-foreground">
+      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">
         원
       </span>
     </div>
@@ -74,9 +74,9 @@ export function Stepper({
 }) {
   const set = (v: number) => onChange(Math.min(max, Math.max(min, v)));
   const btn =
-    "grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-secondary hover:text-primary disabled:opacity-30";
+    "grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-30";
   return (
-    <div className="flex h-10 items-center gap-1 rounded-xl border border-input bg-white/80 px-1 shadow-[0_1px_2px_rgb(22_23_61/0.04)] focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/15">
+    <div className="flex h-9 items-center gap-1 rounded-lg border border-input bg-card px-1 focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15">
       <button type="button" aria-label="줄이기" className={btn} onClick={() => set(value - step)} disabled={value <= min}>
         <Minus className="size-3.5" />
       </button>

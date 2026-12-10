@@ -61,8 +61,8 @@ export function DatePicker({
       <Popover.Trigger
         aria-label={ariaLabel}
         className={cn(
-          "flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-input bg-white/80 px-3.5 text-sm shadow-[0_1px_2px_rgb(22_23_61/0.04)] transition outline-none",
-          "hover:border-primary/40 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 data-popup-open:border-primary data-popup-open:ring-4 data-popup-open:ring-primary/15",
+          "flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-sm transition outline-none",
+          "hover:border-foreground/20 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 data-popup-open:border-primary data-popup-open:ring-3 data-popup-open:ring-primary/15",
         )}
       >
         <span className={cn("tabular-nums", !sel && "text-muted-foreground")}>
@@ -72,13 +72,13 @@ export function DatePicker({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner sideOffset={6} align="start" className="z-50">
-          <Popover.Popup className="w-[296px] origin-[var(--transform-origin)] rounded-2xl border border-white bg-white/95 p-3 shadow-[0_18px_50px_-12px_rgb(60_55_200/0.28)] backdrop-blur-xl transition-[scale,opacity] duration-150 ease-out outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+          <Popover.Popup className="w-[296px] origin-[var(--transform-origin)] rounded-xl border border-border bg-popover p-3 shadow-[0_8px_24px_-8px_rgb(0_0_0/0.12)] transition-[scale,opacity] duration-150 ease-out outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
             <div className="mb-2 flex items-center justify-between px-1">
               <button
                 type="button"
                 onClick={() => move(-1)}
                 aria-label="이전 달"
-                className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-primary"
+                className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 <ChevronLeft className="size-4" />
               </button>
@@ -89,7 +89,7 @@ export function DatePicker({
                 type="button"
                 onClick={() => move(1)}
                 aria-label="다음 달"
-                className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-primary"
+                className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 <ChevronRight className="size-4" />
               </button>
@@ -100,8 +100,8 @@ export function DatePicker({
                   key={w}
                   className={cn(
                     "py-1 text-[11px] font-medium text-muted-foreground",
-                    i === 0 && "text-rose-400",
-                    i === 6 && "text-indigo-400",
+                    i === 0 && "text-destructive/70",
+                    i === 6 && "text-primary/70",
                   )}
                 >
                   {w}
@@ -122,11 +122,11 @@ export function DatePicker({
                       setOpen(false);
                     }}
                     className={cn(
-                      "relative grid aspect-square place-items-center rounded-xl text-sm tabular-nums transition",
+                      "relative grid aspect-square place-items-center rounded-lg text-sm tabular-nums transition",
                       selected
-                        ? "bg-brand font-bold text-white shadow-brand"
-                        : "hover:bg-secondary hover:text-primary",
-                      !selected && i % 7 === 0 && "text-rose-500",
+                        ? "bg-primary font-semibold text-white"
+                        : "hover:bg-secondary hover:text-foreground",
+                      !selected && i % 7 === 0 && "text-destructive",
                       disabled && "pointer-events-none opacity-30",
                     )}
                   >

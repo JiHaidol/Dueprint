@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className={`${notoSansKr.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="bg-aurora flex min-h-full flex-col text-foreground">
+      <body className="bg-background flex min-h-full flex-col text-foreground">
         <CaseProvider>{children}</CaseProvider>
       </body>
     </html>

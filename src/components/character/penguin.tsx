@@ -113,11 +113,11 @@ export function Penguin({ analyser, speaking = false, caption, className, bubble
       {bubble === "top" && caption && (
         <div
           aria-live="polite"
-          className="glass relative z-10 mb-1 w-max max-w-[min(340px,80vw)] rounded-[22px] px-5 py-3.5 text-[15px] leading-relaxed font-medium text-[var(--ink)]"
+          className="relative z-10 mb-2 w-max max-w-[min(320px,80vw)] rounded-2xl border border-border bg-card px-4 py-2.5 text-sm leading-relaxed text-foreground shadow-[0_4px_16px_-8px_rgb(0_0_0/0.1)]"
         >
           {caption}
           <span
-            className="absolute -bottom-[7px] left-1/2 size-3.5 -translate-x-1/2 rotate-45 border-r border-b border-white bg-white/80"
+            className="absolute -bottom-[6px] left-1/2 size-3 -translate-x-1/2 rotate-45 border-r border-b border-border bg-card"
             aria-hidden
           />
         </div>
@@ -132,7 +132,7 @@ export function Penguin({ analyser, speaking = false, caption, className, bubble
         {/* 발밑 그림자 */}
         <div
           aria-hidden
-          className="absolute bottom-[5%] left-1/2 h-[7%] w-[52%] -translate-x-1/2 rounded-[50%] bg-indigo-900/15 blur-md"
+          className="absolute bottom-[5%] left-1/2 h-[7%] w-[52%] -translate-x-1/2 rounded-[50%] bg-black/10 blur-md"
         />
         <div ref={bodyRef} className="absolute inset-0 origin-bottom transition-transform duration-75">
           <Image src="/character/base.webp" alt="" fill unoptimized preload />
