@@ -1,55 +1,76 @@
 import "server-only";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import type { EvidenceSource } from "@/lib/types";
 
-// AutoRAG Agent integration for "내 기록에서 증거 자동 찾기".
-// Uploaded sources are mirrored as .txt files into a local folder that AutoRAG
-// indexes; nothing leaves the machine (AutoRAG embeds locally).
+// AutoRAG Agent integration. Two local corpora share one AutoRAG index and are
+// kept apart with retrieval scopes (each folder name is its virtual prefix):
+//   .dueprint/evidence  "내 기록에서 증거 자동 찾기" — the user's uploaded sources
+//   .dueprint/laws      "관련 법 찾기" — 법 조문 from src/data/laws.json
+// Nothing leaves the machine (AutoRAG embeds locally).
 //
 // Order of attempts (decided at 13:30 per the plan):
 //   1. TypeScript API — createAutoRAGLite() from @autorag/librarian
 //      (local node_modules, or the global `npm i -g @autorag/librarian` install)
-//   2. CLI — `autorag lite retrieve <query> --json`
+//   2. CLI — `autorag lite refresh` + `lite retrieve <query> --json --scope`
 //   3. keyword — in-process line matching, so the demo never dead-ends.
-//      The UI can hide the button when `engine === "keyword"`.
+//      The UI can hide AutoRAG-only buttons when `engine === "keyword"`.
 
 export type SearchEngine = "autorag-ts" | "autorag-cli" | "keyword";
 
+export type Corpus = "evidence" | "laws";
+
+/** A document to index: an uploaded source or one 법 조문. */
+export type CorpusDoc = { id: string; name: string; text: string };
+
 export type SearchHit = {
-  sourceId: string;
+  docId: string;
   content: string;
   score: number;
-  /** 1-based line range in EvidenceSource.text, when known. */
+  /** 1-based line range in the document text, when known. */
   line?: number;
   lineEnd?: number;
 };
 
+export type SearchResult = { engine: SearchEngine; hits: SearchHit[]; warnings: string[] };
+
 const WORKSPACE = path.join(process.cwd(), ".dueprint");
-const EVIDENCE_DIR = path.join(WORKSPACE, "evidence");
+const CORPORA: Corpus[] = ["evidence", "laws"];
+const dirOf = (corpus: Corpus) => path.join(WORKSPACE, corpus);
 const PACKAGE = "@autorag/librarian";
 
 // ---------------------------------------------------------------------------
-// Local evidence folder
+// Local corpus folders
 
-const fileNameFor = (s: Pick<EvidenceSource, "id" | "name">) =>
-  `${s.id}__${s.name.replace(/[^\p{L}\p{N}._-]+/gu, "_").replace(/\.\w+$/, "")}.txt`;
+const fileNameFor = (doc: CorpusDoc) =>
+  `${doc.id}__${doc.name.replace(/[^\p{L}\p{N}._-]+/gu, "_").replace(/\.\w+$/, "")}.txt`;
 
-const sourceIdFromPath = (p: string) => path.basename(p).split("__")[0];
+const docIdFromPath = (p: string) => path.basename(p).split("__")[0];
 
-/** Mirror the current sources into EVIDENCE_DIR (adds new files, removes stale ones). */
-export async function syncSources(sources: EvidenceSource[]) {
-  await mkdir(EVIDENCE_DIR, { recursive: true });
-  const wanted = new Map(sources.map((s) => [fileNameFor(s), s]));
-  for (const existing of await readdir(EVIDENCE_DIR)) {
-    if (!wanted.has(existing)) await rm(path.join(EVIDENCE_DIR, existing), { force: true });
+async function ensureDirs() {
+  await Promise.all(CORPORA.map((c) => mkdir(dirOf(c), { recursive: true })));
+}
+
+/**
+ * Mirror `docs` into the corpus folder: adds new files, removes stale ones and
+ * leaves unchanged files untouched so AutoRAG's incremental refresh stays fast.
+ */
+export async function syncCorpus(corpus: Corpus, docs: CorpusDoc[]) {
+  await ensureDirs();
+  const dir = dirOf(corpus);
+  const wanted = new Map(docs.map((d) => [fileNameFor(d), d]));
+  for (const existing of await readdir(dir)) {
+    if (!wanted.has(existing)) await rm(path.join(dir, existing), { force: true });
   }
   await Promise.all(
-    [...wanted].map(([name, s]) => writeFile(path.join(EVIDENCE_DIR, name), s.text, "utf8")),
+    [...wanted].map(async ([name, doc]) => {
+      const file = path.join(dir, name);
+      const current = await readFile(file, "utf8").catch(() => null);
+      if (current !== doc.text) await writeFile(file, doc.text, "utf8");
+    }),
   );
 }
 
@@ -66,7 +87,7 @@ type AutoRAGLite = {
   refresh(force?: boolean): Promise<unknown>;
   retrieve(
     query: string,
-    options?: { topK?: number },
+    options?: { topK?: number; scope?: string },
   ): Promise<{ results: RetrievalResult[] }>;
 };
 type LibrarianModule = {
@@ -94,13 +115,15 @@ async function loadLibrarian(): Promise<LibrarianModule | null> {
   }
 }
 
+const SEARCH_PATHS = CORPORA.map(dirOf).join(",");
+
 let lite: Promise<AutoRAGLite | null> | null = null;
 
 function getLite() {
   lite ??= loadLibrarian().then((mod) =>
     mod
       ? mod.createAutoRAGLite({
-          flags: { "search-paths": EVIDENCE_DIR, workspace: WORKSPACE },
+          flags: { "search-paths": SEARCH_PATHS, workspace: WORKSPACE },
           cwd: WORKSPACE,
         })
       : null,
@@ -108,11 +131,13 @@ function getLite() {
   return lite;
 }
 
-async function searchWithTs(queries: string[], topK: number): Promise<SearchHit[] | null> {
+async function searchWithTs(corpus: Corpus, queries: string[], topK: number): Promise<SearchHit[] | null> {
   const engine = await getLite();
   if (!engine) return null;
   await engine.refresh(false);
-  const batches = await Promise.all(queries.map((q) => engine.retrieve(q, { topK })));
+  const batches = await Promise.all(
+    queries.map((q) => engine.retrieve(q, { topK, scope: `/${corpus}` })),
+  );
   return batches.flatMap((b) => b.results.map(toHit));
 }
 
@@ -121,20 +146,24 @@ async function searchWithTs(queries: string[], topK: number): Promise<SearchHit[
 
 const run = promisify(execFile);
 
-async function searchWithCli(queries: string[], topK: number): Promise<SearchHit[] | null> {
+async function searchWithCli(corpus: Corpus, queries: string[], topK: number): Promise<SearchHit[] | null> {
   // Run the CLI's JS entry with our own node binary: no shell, so Korean
   // queries need no quoting and Windows .cmd shims are not involved.
   const cli = process.env.AUTORAG_CLI ?? path.join(globalPackageDir(), "dist", "cli", "index.js");
   if (!existsSync(/* turbopackIgnore: true */ cli)) return null;
 
-  const scope = ["--search-paths", EVIDENCE_DIR, "--workspace", WORKSPACE];
+  const paths = ["--search-paths", SEARCH_PATHS, "--workspace", WORKSPACE];
   const options = { cwd: WORKSPACE, timeout: 180_000, maxBuffer: 20 * 1024 * 1024 };
   // `lite retrieve --refresh` does not build a first index, so refresh explicitly.
-  await run(process.execPath, [cli, "lite", "refresh", ...scope], options);
+  await run(process.execPath, [cli, "lite", "refresh", ...paths], options);
 
   const hits: SearchHit[] = [];
   for (const query of queries) {
-    const args = [cli, "lite", "retrieve", query, "--json", "--top-k", String(topK), ...scope];
+    const args = [
+      cli, "lite", "retrieve", query,
+      "--json", "--top-k", String(topK), "--scope", `/${corpus}`,
+      ...paths,
+    ];
     const { stdout } = await run(process.execPath, args, options);
     const envelope = JSON.parse(stdout) as { ok: boolean; results?: RetrievalResult[] };
     if (!envelope.ok) throw new Error("autorag lite retrieve failed");
@@ -147,7 +176,7 @@ function toHit(r: RetrievalResult): SearchHit {
   // MinSync chunks carry metadata.lineNumber / lineEnd (1-based, in the mirrored file).
   const { lineNumber, lineEnd } = r.metadata ?? {};
   return {
-    sourceId: sourceIdFromPath(r.source),
+    docId: docIdFromPath(r.source),
     content: r.content,
     score: r.score,
     line: typeof lineNumber === "number" ? lineNumber : undefined,
@@ -158,13 +187,13 @@ function toHit(r: RetrievalResult): SearchHit {
 // ---------------------------------------------------------------------------
 // 3. Keyword fallback
 
-function searchWithKeywords(sources: EvidenceSource[], queries: string[], topK: number): SearchHit[] {
+function searchWithKeywords(docs: CorpusDoc[], queries: string[], topK: number): SearchHit[] {
   const terms = [...new Set(queries.flatMap((q) => q.split(/\s+/)).filter((t) => t.length >= 2))];
   const hits: SearchHit[] = [];
-  for (const s of sources) {
-    s.text.split(/\r?\n/).forEach((text, i) => {
+  for (const doc of docs) {
+    doc.text.split(/\r?\n/).forEach((text, i) => {
       const score = terms.filter((t) => text.includes(t)).length;
-      if (score > 0) hits.push({ sourceId: s.id, content: text, score, line: i + 1, lineEnd: i + 1 });
+      if (score > 0) hits.push({ docId: doc.id, content: text, score, line: i + 1, lineEnd: i + 1 });
     });
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, topK * queries.length);
@@ -173,42 +202,43 @@ function searchWithKeywords(sources: EvidenceSource[], queries: string[], topK: 
 // ---------------------------------------------------------------------------
 
 /**
- * Search the user's sources for each query. Never throws for a missing
- * AutoRAG install; falls through to the next engine and reports which one ran.
+ * Sync `docs` into the corpus and search it for each query. Never throws for a
+ * missing AutoRAG install; falls through to the next engine and reports which one ran.
  */
-export async function searchEvidence(
-  sources: EvidenceSource[],
+export async function searchCorpus(
+  corpus: Corpus,
+  docs: CorpusDoc[],
   queries: string[],
   topK = 5,
-): Promise<{ engine: SearchEngine; hits: SearchHit[]; warnings: string[] }> {
+): Promise<SearchResult> {
   const warnings: string[] = [];
-  await syncSources(sources);
+  await syncCorpus(corpus, docs);
 
   const attempts: [SearchEngine, () => Promise<SearchHit[] | null>][] = [
-    ["autorag-ts", () => searchWithTs(queries, topK)],
-    ["autorag-cli", () => searchWithCli(queries, topK)],
+    ["autorag-ts", () => searchWithTs(corpus, queries, topK)],
+    ["autorag-cli", () => searchWithCli(corpus, queries, topK)],
   ];
   if (process.env.AUTORAG_MODE === "cli") attempts.reverse();
 
   for (const [engine, attempt] of attempts) {
     try {
       const hits = await attempt();
-      if (hits) return { engine, hits: withLines(sources, hits), warnings };
+      if (hits) return { engine, hits: withLines(docs, hits), warnings };
       warnings.push(`${engine}: @autorag/librarian not installed`);
     } catch (err) {
       if (engine === "autorag-ts") lite = null; // retry the import next time
       warnings.push(`${engine}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  return { engine: "keyword", hits: searchWithKeywords(sources, queries, topK), warnings };
+  return { engine: "keyword", hits: searchWithKeywords(docs, queries, topK), warnings };
 }
 
 /**
- * Load AutoRAG and build the (empty) index once, so the first refresh's
- * MinSync binary download happens before the demo, not during it.
+ * Load AutoRAG and build the index once, so the first refresh's MinSync binary
+ * download happens before the demo, not during it.
  */
 export async function warmUp(): Promise<{ engine: SearchEngine; error?: string }> {
-  await mkdir(EVIDENCE_DIR, { recursive: true });
+  await ensureDirs();
   try {
     const engine = await getLite();
     if (engine) {
@@ -222,14 +252,14 @@ export async function warmUp(): Promise<{ engine: SearchEngine; error?: string }
   return { engine: "keyword", error: "@autorag/librarian not installed" };
 }
 
-/** Fill in `line` for hits AutoRAG did not locate, by finding the chunk in the source. */
-function withLines(sources: EvidenceSource[], hits: SearchHit[]) {
-  const byId = new Map(sources.map((s) => [s.id, s]));
+/** Fill in `line` for hits AutoRAG did not locate, by finding the chunk in the document. */
+function withLines(docs: CorpusDoc[], hits: SearchHit[]) {
+  const byId = new Map(docs.map((d) => [d.id, d]));
   return hits
-    .filter((h) => byId.has(h.sourceId))
+    .filter((h) => byId.has(h.docId))
     .map((h) => {
       if (h.line) return h;
-      const text = byId.get(h.sourceId)!.text;
+      const text = byId.get(h.docId)!.text;
       const firstLine = h.content.split(/\r?\n/).find((l) => l.trim())?.trim();
       const at = firstLine ? text.indexOf(firstLine) : -1;
       return at < 0 ? h : { ...h, line: text.slice(0, at).split(/\r?\n/).length };
