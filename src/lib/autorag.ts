@@ -2,6 +2,7 @@ import "server-only";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -37,7 +38,12 @@ export type SearchHit = {
 
 export type SearchResult = { engine: SearchEngine; hits: SearchHit[]; warnings: string[] };
 
-const WORKSPACE = path.join(process.cwd(), ".dueprint");
+// Where the mirrored documents and AutoRAG's index live. Serverless hosts such
+// as Vercel only allow writes under the temp dir (the project dir is read-only,
+// so mkdir there failed with ENOENT and every search/law/complaint call 502'd).
+const WORKSPACE =
+  process.env.DUEPRINT_WORKSPACE ||
+  (process.env.VERCEL ? path.join(tmpdir(), "dueprint") : path.join(process.cwd(), ".dueprint"));
 const CORPORA: Corpus[] = ["evidence", "laws"];
 const dirOf = (corpus: Corpus) => path.join(WORKSPACE, corpus);
 const PACKAGE = "@autorag/librarian";
@@ -293,8 +299,23 @@ function toHit(r: RetrievalResult): SearchHit {
 // ---------------------------------------------------------------------------
 // 3. Keyword fallback
 
+// Two-character pieces of each word, so Korean particles and endings do not
+// block a match ("퇴사했는데" still matches "퇴사", "월급을" matches "월급").
+const STOP_PIECES = new Set(["해요", "했는", "는데", "어요", "아요", "나요", "까요", "에요", "예요", "니다", "언제", "까지"]);
+
+function pieces(query: string) {
+  const out = new Set<string>();
+  for (const word of query.split(/[^\p{L}\p{N}]+/u)) {
+    for (let i = 0; i + 2 <= word.length; i++) {
+      const piece = word.slice(i, i + 2);
+      if (!STOP_PIECES.has(piece)) out.add(piece);
+    }
+  }
+  return [...out];
+}
+
 function searchWithKeywords(docs: CorpusDoc[], queries: string[], topK: number): SearchHit[] {
-  const terms = [...new Set(queries.flatMap((q) => q.split(/\s+/)).filter((t) => t.length >= 2))];
+  const terms = [...new Set(queries.flatMap(pieces))];
   const hits: SearchHit[] = [];
   for (const doc of docs) {
     doc.text.split(/\r?\n/).forEach((text, i) => {
@@ -357,7 +378,13 @@ export async function searchCorpus(
   topK = 5,
 ): Promise<SearchResult> {
   const warnings: string[] = [];
-  await syncCorpus(corpus, docs);
+  try {
+    await syncCorpus(corpus, docs);
+  } catch (err) {
+    // No writable workspace: AutoRAG cannot index, but search must still answer.
+    warnings.push(`workspace: ${err instanceof Error ? err.message : String(err)}`);
+    return { engine: "keyword", hits: searchWithKeywords(docs, queries, topK), warnings };
+  }
 
   const attempts: [SearchEngine, () => Promise<SearchHit[] | null>][] = [
     ["autorag-ts", () => searchWithTs(corpus, queries, topK)],
@@ -402,8 +429,8 @@ export type WarmUpStatus = {
 export async function warmUp(): Promise<WarmUpStatus> {
   const started = Date.now();
   const elapsed = () => Date.now() - started;
-  await ensureDirs();
   try {
+    await ensureDirs();
     const engine = await getLite();
     if (!engine) {
       return { engine: "keyword", status: "unavailable", ms: elapsed(), kakao: false, error: "@autorag/librarian not installed" };
