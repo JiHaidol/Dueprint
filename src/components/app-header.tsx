@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LogoMark } from "@/components/logo-mark";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
@@ -14,11 +15,7 @@ const STEPS = [
 export function Logo({ className }: { className?: string }) {
   return (
     <Link href="/" className={cn("flex items-center gap-2", className)}>
-      <span className="grid size-6 place-items-center rounded-md bg-primary">
-        <svg viewBox="0 0 24 24" className="size-3.5 text-white" fill="none" aria-hidden>
-          <path d="M6 4h6.5a7.5 7.5 0 0 1 0 15H6z" stroke="currentColor" strokeWidth="2.8" strokeLinejoin="round" />
-        </svg>
-      </span>
+      <LogoMark className="h-6" />
       <span className="text-[15px] font-bold tracking-tight text-foreground">Dueprint</span>
     </Link>
   );
