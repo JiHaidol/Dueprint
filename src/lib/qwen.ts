@@ -9,7 +9,7 @@ import type { ChatCompletionMessageParam } from "openai/resources/chat/completio
 let client: OpenAI | null = null;
 
 const COMPATIBLE_BASE_URL =
-  process.env.QWEN_BASE_URL ??
+  process.env.QWEN_BASE_URL ||
   "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
 
 export function getQwen() {
@@ -22,13 +22,13 @@ export function getQwen() {
 
 export const MODELS = {
   /** 상담 대화, 증거에서 날짜·금액 추출 */
-  chat: process.env.QWEN_CHAT_MODEL ?? "qwen3.8-flash",
+  chat: process.env.QWEN_CHAT_MODEL || "qwen3.8-flash",
   /** 진정서 작성 */
-  writer: process.env.QWEN_WRITER_MODEL ?? "qwen4-max",
+  writer: process.env.QWEN_WRITER_MODEL || "qwen4-max",
   /** 급여 캡처·근무표 사진 읽기 */
-  vision: process.env.QWEN_VISION_MODEL ?? "qwen4-max",
-  tts: process.env.QWEN_TTS_MODEL ?? "qwen-audio-3.1-tts-flash",
-  asr: process.env.QWEN_ASR_MODEL ?? "qwen-audio-3.1-asr-flash",
+  vision: process.env.QWEN_VISION_MODEL || "qwen4-max",
+  tts: process.env.QWEN_TTS_MODEL || "qwen-audio-3.1-tts-flash",
+  asr: process.env.QWEN_ASR_MODEL || "qwen-audio-3.1-asr-flash",
 } as const;
 
 export class QwenError extends Error {
@@ -85,7 +85,7 @@ function stripFence(text: string) {
 // Native DashScope API root, derived from the compatible-mode URL
 // (…/compatible-mode/v1 → …/api/v1) unless set explicitly.
 const NATIVE_BASE_URL =
-  process.env.QWEN_NATIVE_BASE_URL ??
+  process.env.QWEN_NATIVE_BASE_URL ||
   COMPATIBLE_BASE_URL.replace(/\/compatible-mode\/v1\/?$/, "/api/v1");
 
 /** POST to a native DashScope endpoint, e.g. `services/audio/tts/SpeechSynthesizer`. */
