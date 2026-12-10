@@ -1,4 +1,4 @@
-import { getQwen, QWEN_MODEL } from "@/lib/qwen";
+import { getQwen, MODELS } from "@/lib/qwen";
 
 type ChatMessage = { role: "user" | "assistant" | "system"; content: string };
 
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
 
   try {
     const completion = await getQwen().chat.completions.create({
-      model: QWEN_MODEL,
+      model: MODELS.chat,
       messages,
     });
     return Response.json({
