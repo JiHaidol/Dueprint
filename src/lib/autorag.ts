@@ -2,6 +2,7 @@ import "server-only";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -37,7 +38,12 @@ export type SearchHit = {
 
 export type SearchResult = { engine: SearchEngine; hits: SearchHit[]; warnings: string[] };
 
-const WORKSPACE = path.join(process.cwd(), ".dueprint");
+// Where the mirrored documents and AutoRAG's index live. Serverless hosts such
+// as Vercel only allow writes under the temp dir (the project dir is read-only,
+// so mkdir there failed with ENOENT and every search/law/complaint call 502'd).
+const WORKSPACE =
+  process.env.DUEPRINT_WORKSPACE ||
+  (process.env.VERCEL ? path.join(tmpdir(), "dueprint") : path.join(process.cwd(), ".dueprint"));
 const CORPORA: Corpus[] = ["evidence", "laws"];
 const dirOf = (corpus: Corpus) => path.join(WORKSPACE, corpus);
 const PACKAGE = "@autorag/librarian";
