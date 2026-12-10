@@ -128,3 +128,102 @@
     @apply font-sans;
   }
 }
+@keyframes penguin-bob {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(-1.2%) scaleY(1.008);
+  }
+}
+
+/* Dueprint 테마: 밝은 라벤더 바탕 + 인디고→바이올렛 그라데이션 */
+:root {
+  --background: oklch(0.977 0.007 280);
+  --foreground: oklch(0.22 0.055 278);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0.055 278);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.22 0.055 278);
+  --primary: oklch(0.56 0.215 279);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.955 0.022 282);
+  --secondary-foreground: oklch(0.36 0.12 279);
+  --muted: oklch(0.962 0.01 280);
+  --muted-foreground: oklch(0.56 0.035 278);
+  --accent: oklch(0.94 0.035 285);
+  --accent-foreground: oklch(0.36 0.12 279);
+  --border: oklch(0.915 0.018 280);
+  --input: oklch(0.9 0.02 280);
+  --ring: oklch(0.56 0.215 279);
+  --radius: 0.875rem;
+  --brand-from: #5b5bf5;
+  --brand-to: #9a6bff;
+  --ink: #16173d;
+}
+
+@utility bg-brand {
+  background-image: linear-gradient(135deg, var(--brand-from), var(--brand-to));
+}
+
+@utility text-brand {
+  background-image: linear-gradient(135deg, var(--brand-from), var(--brand-to));
+  background-clip: text;
+  color: transparent;
+}
+
+/* 레퍼런스의 반투명 카드 */
+@utility glass {
+  background: rgb(255 255 255 / 0.72);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.8) inset,
+    0 12px 40px -12px rgb(76 70 220 / 0.18);
+}
+
+@utility shadow-brand {
+  box-shadow: 0 10px 28px -10px rgb(91 91 245 / 0.6);
+}
+
+/* 페이지 배경의 흐릿한 빛 덩어리 */
+@utility bg-aurora {
+  background:
+    radial-gradient(42rem 28rem at 88% -6%, rgb(154 107 255 / 0.22), transparent 70%),
+    radial-gradient(36rem 26rem at -8% 12%, rgb(91 150 255 / 0.16), transparent 70%),
+    radial-gradient(40rem 30rem at 60% 110%, rgb(91 91 245 / 0.12), transparent 70%),
+    var(--background);
+}
+
+@keyframes card-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(91 91 245 / 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgb(91 91 245 / 0);
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 18mm;
+  }
+  html,
+  body {
+    background: white !important;
+    color: black !important;
+  }
+}
+
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
