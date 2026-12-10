@@ -37,6 +37,9 @@ export default function ConsultPage() {
   const [uploading, setUploading] = useState(false);
   const [searching, setSearching] = useState(false);
   const [engine, setEngine] = useState<Engine | null>(null);
+  /** 서버가 AutoRAG 로 내 카카오톡을 직접 검색할 수 있다 (macOS + AUTORAG_KAKAO=1) */
+  const [kakao, setKakao] = useState(false);
+  const [searchedKakao, setSearchedKakao] = useState(false);
   const [opened, setOpened] = useState<Evidence | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -47,7 +50,7 @@ export default function ConsultPage() {
 
   // AutoRAG 를 미리 띄워 첫 "증거 자동 찾기"가 느리지 않게
   useEffect(() => {
-    api.warmUpSearch();
+    api.warmUpSearch().then((s) => setKakao(!!s?.kakao));
   }, []);
 
   useEffect(() => {
@@ -127,15 +130,19 @@ export default function ConsultPage() {
     try {
       const r = await api.search(c.sources, c.caseInfo);
       const { ids, added } = mergeFound(c.evidence, r.evidence);
-      if (added.length) c.addEvidence(added);
+      const newSources = (r.sources ?? []).filter((s) => !c.sources.some((o) => o.id === s.id));
+      if (newSources.length) c.addSources(newSources, added);
+      else if (added.length) c.addEvidence(added);
       c.setFoundIds(ids);
       setEngine(r.engine);
+      setSearchedKakao(!!r.kakao);
       speech = r.speech;
     } catch (e) {
       console.warn("[search] API 실패, 기본 검색:", e);
       const r = searchLocally(c.evidence);
       c.setFoundIds(r.ids);
       setEngine("local");
+      setSearchedKakao(false);
       speech = r.speech;
     }
     setSearching(false);
@@ -358,15 +365,17 @@ export default function ConsultPage() {
             <button
               type="button"
               onClick={findEvidence}
-              disabled={c.sources.length === 0 || searching || uploading || busy}
+              disabled={(c.sources.length === 0 && !kakao) || searching || uploading || busy}
               className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card text-[13px] font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-40"
             >
               {searching ? <Loader2 className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
-              내 기록에서 증거 자동 찾기
+              {kakao ? "내 카톡에서 증거 자동 찾기" : "내 기록에서 증거 자동 찾기"}
             </button>
             {engine && (
               <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
-                {engine === "autorag-ts" || engine === "autorag-cli"
+                {searchedKakao
+                  ? "AutoRAG Agent가 내 카카오톡에서 찾았어요"
+                  : engine === "autorag-ts" || engine === "autorag-cli"
                   ? "AutoRAG Agent로 찾았어요"
                   : engine === "keyword"
                     ? "키워드 검색으로 찾았어요 (AutoRAG 미설치)"
