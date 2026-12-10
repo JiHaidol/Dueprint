@@ -5,7 +5,7 @@ import {
   toEvidence,
   type RawEvidence,
 } from "@/lib/evidence";
-import { formatForPrompt, isKakaoExport, numberLines, parseKakao } from "@/lib/kakao";
+import { formatForPrompt, isKakaoExport, lineFacts, numberLines, parseKakao } from "@/lib/kakao";
 import { assertQwenKey, chatJSON, errorResponse, MODELS, QwenError } from "@/lib/qwen";
 import type { CaseInfo, Evidence, EvidenceSource } from "@/lib/types";
 
@@ -29,13 +29,15 @@ async function fromText(file: File, caseInfo: CaseInfo) {
   };
 
   // Long chats are split so each request stays small; chunks run in parallel.
-  const lines = (kakao ? formatForPrompt(parseKakao(text)) : numberLines(text)).split("\n");
+  const messages = kakao ? parseKakao(text) : [];
+  const facts = kakao ? lineFacts(messages) : undefined;
+  const lines = (kakao ? formatForPrompt(messages) : numberLines(text)).split("\n");
   const chunks: string[] = [];
   for (let i = 0; i < lines.length; i += LINES_PER_CHUNK) {
     chunks.push(lines.slice(i, i + LINES_PER_CHUNK).join("\n"));
   }
   const evidence = (
-    await Promise.all(chunks.map((chunk) => extractEvidence(source, chunk, caseInfo)))
+    await Promise.all(chunks.map((chunk) => extractEvidence(source, chunk, caseInfo, facts)))
   ).flat();
   return { source, evidence };
 }
