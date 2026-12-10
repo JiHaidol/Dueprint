@@ -299,8 +299,23 @@ function toHit(r: RetrievalResult): SearchHit {
 // ---------------------------------------------------------------------------
 // 3. Keyword fallback
 
+// Two-character pieces of each word, so Korean particles and endings do not
+// block a match ("퇴사했는데" still matches "퇴사", "월급을" matches "월급").
+const STOP_PIECES = new Set(["해요", "했는", "는데", "어요", "아요", "나요", "까요", "에요", "예요", "니다", "언제", "까지"]);
+
+function pieces(query: string) {
+  const out = new Set<string>();
+  for (const word of query.split(/[^\p{L}\p{N}]+/u)) {
+    for (let i = 0; i + 2 <= word.length; i++) {
+      const piece = word.slice(i, i + 2);
+      if (!STOP_PIECES.has(piece)) out.add(piece);
+    }
+  }
+  return [...out];
+}
+
 function searchWithKeywords(docs: CorpusDoc[], queries: string[], topK: number): SearchHit[] {
-  const terms = [...new Set(queries.flatMap((q) => q.split(/\s+/)).filter((t) => t.length >= 2))];
+  const terms = [...new Set(queries.flatMap(pieces))];
   const hits: SearchHit[] = [];
   for (const doc of docs) {
     doc.text.split(/\r?\n/).forEach((text, i) => {
