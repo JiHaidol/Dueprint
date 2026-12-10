@@ -53,6 +53,9 @@ function speechFor(evidence: Evidence[], sources: EvidenceSource[]) {
 
 // GET /api/search — warm-up: loads AutoRAG, installs MinSync and indexes the
 // 법 조문 ahead of the demo (covers /api/law too).
+// → { engine, status: "ready" | "indexing" | "unavailable", ms, error? }
+// Answers within ~45s even if indexing is slower; while "indexing", call again
+// until "ready" (indexing keeps running in the background).
 export async function GET() {
   await connection(); // run per request, never prerendered at build time
   await syncLawCorpus();

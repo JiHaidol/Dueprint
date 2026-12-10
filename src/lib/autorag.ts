@@ -131,12 +131,53 @@ function getLite() {
   return lite;
 }
 
+// AutoRAG calls can stall (e.g. the first MinSync download or indexing) without
+// ever rejecting, which used to hang the request. Every call is time-limited;
+// a refresh that runs over keeps going in the background and is reused.
+const ms = (name: string, fallback: number) => Number(process.env[name]) || fallback;
+const REFRESH_TIMEOUT_MS = ms("AUTORAG_REFRESH_TIMEOUT_MS", 45_000);
+const RETRIEVE_TIMEOUT_MS = ms("AUTORAG_RETRIEVE_TIMEOUT_MS", 15_000);
+
+export class AutoRAGTimeoutError extends Error {}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new AutoRAGTimeoutError(`${what} timed out after ${timeoutMs / 1000}s`)), timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** The in-flight index refresh, shared by every caller until it settles. */
+let refreshing: Promise<unknown> | null = null;
+
+function refreshOnce(engine: AutoRAGLite) {
+  if (!refreshing) {
+    const started = Date.now();
+    refreshing = engine
+      .refresh(false)
+      .then(
+        () => console.info(`[autorag] refresh done in ${Date.now() - started}ms`),
+        (err) => {
+          console.warn(`[autorag] refresh failed after ${Date.now() - started}ms:`, err);
+          throw err;
+        },
+      )
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  return withTimeout(refreshing, REFRESH_TIMEOUT_MS, "AutoRAG refresh");
+}
+
 async function searchWithTs(corpus: Corpus, queries: string[], topK: number): Promise<SearchHit[] | null> {
   const engine = await getLite();
   if (!engine) return null;
-  await engine.refresh(false);
-  const batches = await Promise.all(
-    queries.map((q) => engine.retrieve(q, { topK, scope: `/${corpus}` })),
+  await refreshOnce(engine);
+  const batches = await withTimeout(
+    Promise.all(queries.map((q) => engine.retrieve(q, { topK, scope: `/${corpus}` }))),
+    RETRIEVE_TIMEOUT_MS,
+    "AutoRAG retrieve",
   );
   return batches.flatMap((b) => b.results.map(toHit));
 }
@@ -144,7 +185,19 @@ async function searchWithTs(corpus: Corpus, queries: string[], topK: number): Pr
 // ---------------------------------------------------------------------------
 // 2. CLI
 
-const run = promisify(execFile);
+const execFileAsync = promisify(execFile);
+
+/** Run the CLI; a call killed by its timeout reports that instead of "Command failed". */
+async function run(args: string[], options: { cwd: string; maxBuffer: number; timeout: number }, what: string) {
+  try {
+    return await execFileAsync(process.execPath, args, options);
+  } catch (err) {
+    if ((err as { killed?: boolean }).killed) {
+      throw new AutoRAGTimeoutError(`${what} timed out after ${options.timeout / 1000}s`);
+    }
+    throw err;
+  }
+}
 
 async function searchWithCli(corpus: Corpus, queries: string[], topK: number): Promise<SearchHit[] | null> {
   // Run the CLI's JS entry with our own node binary: no shell, so Korean
@@ -153,9 +206,10 @@ async function searchWithCli(corpus: Corpus, queries: string[], topK: number): P
   if (!existsSync(/* turbopackIgnore: true */ cli)) return null;
 
   const paths = ["--search-paths", SEARCH_PATHS, "--workspace", WORKSPACE];
-  const options = { cwd: WORKSPACE, timeout: 180_000, maxBuffer: 20 * 1024 * 1024 };
+  // execFile kills the child when the timeout passes, so a stalled CLI cannot hang the request.
+  const options = { cwd: WORKSPACE, maxBuffer: 20 * 1024 * 1024 };
   // `lite retrieve --refresh` does not build a first index, so refresh explicitly.
-  await run(process.execPath, [cli, "lite", "refresh", ...paths], options);
+  await run([cli, "lite", "refresh", ...paths], { ...options, timeout: REFRESH_TIMEOUT_MS }, "AutoRAG CLI refresh");
 
   const hits: SearchHit[] = [];
   for (const query of queries) {
@@ -164,7 +218,7 @@ async function searchWithCli(corpus: Corpus, queries: string[], topK: number): P
       "--json", "--top-k", String(topK), "--scope", `/${corpus}`,
       ...paths,
     ];
-    const { stdout } = await run(process.execPath, args, options);
+    const { stdout } = await run(args, { ...options, timeout: RETRIEVE_TIMEOUT_MS }, "AutoRAG CLI retrieve");
     const envelope = JSON.parse(stdout) as { ok: boolean; results?: RetrievalResult[] };
     if (!envelope.ok) throw new Error("autorag lite retrieve failed");
     hits.push(...(envelope.results ?? []).map(toHit));
@@ -221,12 +275,19 @@ export async function searchCorpus(
   if (process.env.AUTORAG_MODE === "cli") attempts.reverse();
 
   for (const [engine, attempt] of attempts) {
+    // A CLI refresh on the same workspace would wait on (or fight) the
+    // in-process one, so while that is still indexing go straight to keyword.
+    if (engine === "autorag-cli" && refreshing) {
+      warnings.push("autorag-cli: skipped, AutoRAG is still indexing in the background");
+      continue;
+    }
     try {
       const hits = await attempt();
       if (hits) return { engine, hits: withLines(docs, hits), warnings };
       warnings.push(`${engine}: @autorag/librarian not installed`);
     } catch (err) {
-      if (engine === "autorag-ts") lite = null; // retry the import next time
+      // Retry the import next time, unless it only ran out of time (keep its refresh).
+      if (engine === "autorag-ts" && !(err instanceof AutoRAGTimeoutError)) lite = null;
       warnings.push(`${engine}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
@@ -237,19 +298,33 @@ export async function searchCorpus(
  * Load AutoRAG and build the index once, so the first refresh's MinSync binary
  * download happens before the demo, not during it.
  */
-export async function warmUp(): Promise<{ engine: SearchEngine; error?: string }> {
+export type WarmUpStatus = {
+  engine: SearchEngine;
+  /** ready: index built · indexing: still running in the background, call again · unavailable: keyword only */
+  status: "ready" | "indexing" | "unavailable";
+  ms: number;
+  error?: string;
+};
+
+export async function warmUp(): Promise<WarmUpStatus> {
+  const started = Date.now();
+  const elapsed = () => Date.now() - started;
   await ensureDirs();
   try {
     const engine = await getLite();
-    if (engine) {
-      await engine.refresh(false);
-      return { engine: "autorag-ts" };
+    if (!engine) {
+      return { engine: "keyword", status: "unavailable", ms: elapsed(), error: "@autorag/librarian not installed" };
     }
+    await refreshOnce(engine);
+    return { engine: "autorag-ts", status: "ready", ms: elapsed() };
   } catch (err) {
+    const error = err instanceof Error ? err.message : String(err);
+    if (err instanceof AutoRAGTimeoutError) {
+      return { engine: "autorag-ts", status: "indexing", ms: elapsed(), error };
+    }
     lite = null;
-    return { engine: "keyword", error: err instanceof Error ? err.message : String(err) };
+    return { engine: "keyword", status: "unavailable", ms: elapsed(), error };
   }
-  return { engine: "keyword", error: "@autorag/librarian not installed" };
 }
 
 /** Fill in `line` for hits AutoRAG did not locate, by finding the chunk in the document. */
