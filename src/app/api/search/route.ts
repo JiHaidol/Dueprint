@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { searchCorpus, warmUp, type SearchHit } from "@/lib/autorag";
 import { buildTimeline, extractEvidence, KIND_LABEL } from "@/lib/evidence";
-import { formatForPrompt, parseKakao } from "@/lib/kakao";
+import { formatForPrompt, lineFacts, parseKakao } from "@/lib/kakao";
 import { syncLawCorpus } from "@/lib/laws";
 import { assertQwenKey, errorResponse, QwenError } from "@/lib/qwen";
 import type { CaseInfo, Evidence, EvidenceKind, EvidenceSource } from "@/lib/types";
@@ -87,7 +87,8 @@ export async function POST(req: Request) {
       await Promise.all(
         [...linesBySource].map(([id, lines]) => {
           const source = sources.find((s) => s.id === id)!;
-          return extractEvidence(source, excerpt(source, lines), body.caseInfo);
+          const facts = source.type === "kakao" ? lineFacts(parseKakao(source.text)) : undefined;
+          return extractEvidence(source, excerpt(source, lines), body.caseInfo, facts);
         }),
       )
     ).flat();

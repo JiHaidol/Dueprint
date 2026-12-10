@@ -85,3 +85,8 @@ export function numberLines(text: string) {
     .filter(Boolean)
     .join("\n");
 }
+
+/** Date and text per line, so evidence cites the parsed message, not a model copy. */
+export function lineFacts(messages: KakaoMessage[]) {
+  return new Map(messages.map((m) => [m.line, { date: m.date, text: m.text }]));
+}

@@ -56,16 +56,21 @@ export function errorResponse(err: unknown) {
 /**
  * Chat completion that must answer with a JSON object.
  * The prompt should describe the shape; the parsed object is returned as-is.
+ *
+ * Thinking is off by default: qwen3.8-flash otherwise thinks first and spent
+ * ~7,000 reasoning tokens (~90s) on an 18-line chat extraction vs ~6s without.
  */
 export async function chatJSON<T>(
   messages: ChatCompletionMessageParam[],
-  { model = MODELS.chat, temperature = 0.2 } = {},
+  { model = MODELS.chat, temperature = 0.2, thinking = false } = {},
 ): Promise<T> {
   const completion = await getQwen().chat.completions.create({
     model,
     messages,
     temperature,
     response_format: { type: "json_object" },
+    // DashScope extension, not in the OpenAI SDK types.
+    ...({ enable_thinking: thinking } as object),
   });
   const content = completion.choices[0]?.message?.content ?? "";
   try {

@@ -32,6 +32,19 @@ export const EVIDENCE_JSON_GUIDE = `각 증거 항목:
 임금체불 진정에 쓸모 있는 것만 고르고, 인사·잡담은 제외한다. 날짜·금액은 원문에 있는 것만 쓰고 추측하지 않는다.
 단, "11/10"처럼 연도 없이 월·일만 있으면 상담 정보의 근무기간(startDate~endDate)에 맞는 연도를 붙인다.`;
 
+/** Short form for KakaoTalk: date and quote are filled from the parsed line. */
+const KAKAO_JSON_GUIDE = `각 증거 항목:
+{"kind": "wage_promise"(시급·월급 약속) | "work_record"(출근·근무시간 기록) | "payment"(실제로 받은 돈) | "unpaid"(미지급·지연·"다음 달에 줄게" 같은 대화) | "other",
+ "line": 원문 줄 번호(L 뒤 숫자, 정수),
+ "amount": 원 단위 정수 또는 null,
+ "hours": 근무시간 숫자 또는 null,
+ "summary": "카드에 보일 한 줄 설명(30자 이내)"}
+날짜와 원문 인용은 줄 번호로 자동으로 채우므로 쓰지 않는다.
+임금체불 진정에 쓸모 있는 것만 고르고, 인사·잡담은 제외한다. 금액은 원문에 있는 것만 쓰고 추측하지 않는다.`;
+
+/** Parsed facts per 1-based line, used instead of the model's copy when present. */
+export type LineFacts = Map<number, { date?: string; text: string }>;
+
 export type RawEvidence = {
   kind?: string;
   line?: number | string | null;
@@ -48,45 +61,56 @@ const num = (v: unknown) => {
   return Number.isFinite(n) ? n : undefined;
 };
 
-export function toEvidence(raw: RawEvidence[], source: Pick<EvidenceSource, "id" | "name" | "text">): Evidence[] {
+export function toEvidence(
+  raw: RawEvidence[],
+  source: Pick<EvidenceSource, "id" | "name" | "text">,
+  lineFacts?: LineFacts,
+): Evidence[] {
   const lineCount = source.text.split(/\r?\n/).length;
   return (Array.isArray(raw) ? raw : [])
     .filter((r) => r && (r.quote || r.summary))
     .map((r) => {
-      const line = num(r.line);
-      const date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : undefined;
+      const rawLine = num(r.line);
+      const line = rawLine && rawLine >= 1 && rawLine <= lineCount ? Math.round(rawLine) : undefined;
+      const facts = line ? lineFacts?.get(line) : undefined;
+      const modelDate = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : undefined;
       return {
         id: crypto.randomUUID(),
         sourceId: source.id,
         sourceName: source.name,
         kind: KINDS.includes(r.kind as EvidenceKind) ? (r.kind as EvidenceKind) : "other",
-        date,
+        date: facts?.date ?? modelDate,
         amount: num(r.amount),
         hours: num(r.hours),
         summary: (r.summary ?? r.quote ?? "").trim(),
-        quote: (r.quote ?? "").trim(),
-        line: line && line >= 1 && line <= lineCount ? Math.round(line) : undefined,
+        quote: (facts?.text ?? r.quote ?? "").trim(),
+        line,
       };
     });
 }
 
-/** Ask the model to pick evidence out of line-numbered text. */
+/**
+ * Ask the model to pick evidence out of line-numbered text. With `lineFacts`
+ * (KakaoTalk) the model only classifies; date and quote come from the parse,
+ * which keeps the answer short and the citations exact.
+ */
 export async function extractEvidence(
   source: Pick<EvidenceSource, "id" | "name" | "text">,
   numberedText: string,
   caseInfo?: CaseInfo,
+  lineFacts?: LineFacts,
 ): Promise<Evidence[]> {
   const result = await chatJSON<{ evidence?: RawEvidence[] }>([
     {
       role: "system",
       content: `너는 임금체불 진정을 돕기 위해 근로자의 기록에서 증거를 찾는 도우미다.
-${EVIDENCE_JSON_GUIDE}
+${lineFacts ? KAKAO_JSON_GUIDE : EVIDENCE_JSON_GUIDE}
 상담에서 파악한 상황: ${JSON.stringify(caseInfo ?? {})}
 반드시 {"evidence": [증거 항목, ...]} JSON 하나로만 답한다.`,
     },
     { role: "user", content: `파일 이름: ${source.name}\n\n${numberedText}` },
   ], { model: MODELS.chat });
-  return toEvidence(result.evidence ?? [], source);
+  return toEvidence(result.evidence ?? [], source, lineFacts);
 }
 
 /** One timeline card per dated evidence item, oldest first. */
