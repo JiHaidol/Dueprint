@@ -1,7 +1,8 @@
 import { connection } from "next/server";
-import { searchEvidence, warmUp, type SearchHit } from "@/lib/autorag";
+import { searchCorpus, warmUp, type SearchHit } from "@/lib/autorag";
 import { buildTimeline, extractEvidence, KIND_LABEL } from "@/lib/evidence";
 import { formatForPrompt, parseKakao } from "@/lib/kakao";
+import { syncLawCorpus } from "@/lib/laws";
 import { assertQwenKey, errorResponse, QwenError } from "@/lib/qwen";
 import type { CaseInfo, Evidence, EvidenceKind, EvidenceSource } from "@/lib/types";
 
@@ -50,9 +51,11 @@ function speechFor(evidence: Evidence[], sources: EvidenceSource[]) {
   return `${where}에서 ${parts.join(", ") || `증거 ${evidence.length}개`}를 찾았어요. 타임라인에 날짜순으로 정리해 둘게요.`;
 }
 
-// GET /api/search — warm-up: loads AutoRAG and installs MinSync ahead of the demo.
+// GET /api/search — warm-up: loads AutoRAG, installs MinSync and indexes the
+// 법 조문 ahead of the demo (covers /api/law too).
 export async function GET() {
   await connection(); // run per request, never prerendered at build time
+  await syncLawCorpus();
   return Response.json(await warmUp());
 }
 
@@ -68,16 +71,16 @@ export async function POST(req: Request) {
     if (sources.length === 0) throw new QwenError("sources is required", 400);
     const queries = body.queries?.length ? body.queries : DEFAULT_QUERIES;
 
-    const { engine, hits, warnings } = await searchEvidence(sources, queries);
+    const { engine, hits, warnings } = await searchCorpus("evidence", sources, queries);
 
     // Group hit lines per source, then let the model pick evidence from just those lines.
     const linesBySource = new Map<string, Set<number>>();
     for (const h of hits) {
       if (!h.line) continue;
-      const source = sources.find((s) => s.id === h.sourceId)!;
-      const set = linesBySource.get(h.sourceId) ?? new Set<number>();
+      const source = sources.find((s) => s.id === h.docId)!;
+      const set = linesBySource.get(h.docId) ?? new Set<number>();
       hitLines(source.text, h).forEach((l) => set.add(l));
-      linesBySource.set(h.sourceId, set);
+      linesBySource.set(h.docId, set);
     }
 
     const evidence = (

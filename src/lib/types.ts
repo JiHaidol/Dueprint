@@ -98,4 +98,16 @@ export type ComplaintDraft = {
   disclaimer: string;
 };
 
+/** One 법 조문 (or 공식 고시) from src/data/laws.json, text verbatim from law.go.kr. */
+export type LawArticle = {
+  /** e.g. "근로기준법 제36조" */
+  id: string;
+  law: string;
+  article: string;
+  title: string;
+  text: string;
+  effectiveDate: string;
+  url: string;
+};
+
 export type ApiError = { error: string };
