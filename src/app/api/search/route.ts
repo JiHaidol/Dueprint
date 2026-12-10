@@ -1,4 +1,5 @@
-import { searchEvidence, type SearchHit } from "@/lib/autorag";
+import { connection } from "next/server";
+import { searchEvidence, warmUp, type SearchHit } from "@/lib/autorag";
 import { buildTimeline, extractEvidence, KIND_LABEL } from "@/lib/evidence";
 import { formatForPrompt, parseKakao } from "@/lib/kakao";
 import { assertQwenKey, errorResponse, QwenError } from "@/lib/qwen";
@@ -47,6 +48,12 @@ function speechFor(evidence: Evidence[], sources: EvidenceSource[]) {
     .filter(([kind]) => kind !== "other")
     .map(([kind, n]) => `${KIND_LABEL[kind]} ${n}개`);
   return `${where}에서 ${parts.join(", ") || `증거 ${evidence.length}개`}를 찾았어요. 타임라인에 날짜순으로 정리해 둘게요.`;
+}
+
+// GET /api/search — warm-up: loads AutoRAG and installs MinSync ahead of the demo.
+export async function GET() {
+  await connection(); // run per request, never prerendered at build time
+  return Response.json(await warmUp());
 }
 
 export async function POST(req: Request) {

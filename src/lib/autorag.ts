@@ -203,6 +203,25 @@ export async function searchEvidence(
   return { engine: "keyword", hits: searchWithKeywords(sources, queries, topK), warnings };
 }
 
+/**
+ * Load AutoRAG and build the (empty) index once, so the first refresh's
+ * MinSync binary download happens before the demo, not during it.
+ */
+export async function warmUp(): Promise<{ engine: SearchEngine; error?: string }> {
+  await mkdir(EVIDENCE_DIR, { recursive: true });
+  try {
+    const engine = await getLite();
+    if (engine) {
+      await engine.refresh(false);
+      return { engine: "autorag-ts" };
+    }
+  } catch (err) {
+    lite = null;
+    return { engine: "keyword", error: err instanceof Error ? err.message : String(err) };
+  }
+  return { engine: "keyword", error: "@autorag/librarian not installed" };
+}
+
 /** Fill in `line` for hits AutoRAG did not locate, by finding the chunk in the source. */
 function withLines(sources: EvidenceSource[], hits: SearchHit[]) {
   const byId = new Map(sources.map((s) => [s.id, s]));
