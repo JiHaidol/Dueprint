@@ -1,9 +1,10 @@
 import { CHARACTER_NAME } from "@/lib/character";
 import { assertQwenKey, dashscope, errorResponse, MODELS, QwenError } from "@/lib/qwen";
+import { fixTranscript } from "@/lib/transcript";
 
 // POST /api/asr  (multipart/form-data)
 //   audio: Blob   one recorded turn from MediaRecorder (webm/ogg/wav/mp3/m4a, ≤ 5 min)
-// → { text }
+// → { text, raw }   text: after fixTranscript(), raw: as recognized
 // qwen-audio-3.1-asr-flash via the native DashScope endpoint, Korean hinted.
 // On failure the UI keeps the text input (or Web Speech API) as fallback.
 
@@ -66,7 +67,8 @@ export async function POST(req: Request) {
       parameters: { format: formatOf(mime, name), language_hints: ["ko"], vocabulary: HOTWORDS },
     });
 
-    return Response.json({ text: result.output?.text?.trim() ?? "" });
+    const raw = result.output?.text?.trim() ?? "";
+    return Response.json({ text: fixTranscript(raw), raw });
   } catch (err) {
     return errorResponse(err);
   }
