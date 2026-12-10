@@ -3,9 +3,10 @@
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { CHARACTER_NAME } from "@/lib/character";
 
 /**
- * 상담 도우미 펭이.
+ * 상담 도우미 듀.
  *
  * Three layers on one canvas: the base pose, an eyes-closed patch and an
  * open-beak patch, cut from the other drawings and aligned to the base
@@ -124,7 +125,7 @@ export function Penguin({ analyser, speaking = false, caption, className, bubble
 
       <div
         role="img"
-        aria-label="상담 도우미 펭이"
+        aria-label={`상담 도우미 ${CHARACTER_NAME}`}
         className="relative aspect-square w-full"
         style={{ animation: "penguin-bob 3.2s ease-in-out infinite", transformOrigin: "50% 90%" }}
       >

@@ -25,6 +25,7 @@ import { MOCK_EVIDENCE, MOCK_SOURCES } from "@/lib/mock";
 import type { CaseInfo, ChatMessage, Evidence } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { VOICE_PRESETS } from "@/lib/voices";
+import { CHARACTER_NAME } from "@/lib/character";
 
 type Engine = api.SearchResult["engine"] | "local";
 
@@ -150,7 +151,7 @@ export default function ConsultPage() {
 
   return (
     <div className="grid flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
-      {/* 왼쪽: 펭이와 대화 */}
+      {/* 왼쪽: 듀와 대화 */}
       <section className="glass relative flex flex-col overflow-hidden rounded-[28px] lg:sticky lg:top-24 lg:h-[calc(100dvh-7.5rem)] lg:min-h-[620px]">
         <div className="flex items-center justify-between gap-3 border-b border-white/80 px-5 py-3.5">
           <div className="flex items-center gap-2.5">
@@ -158,12 +159,12 @@ export default function ConsultPage() {
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />
               <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
             </span>
-            <span className="text-sm font-bold text-[var(--ink)]">펭이와 상담 중</span>
+            <span className="text-sm font-bold text-[var(--ink)]">{CHARACTER_NAME}와 상담 중</span>
           </div>
           <div className="flex items-center gap-2">
             <AudioLines className="size-4 text-muted-foreground" />
             <Select
-              aria-label="펭이 목소리"
+              aria-label={`${CHARACTER_NAME} 목소리`}
               className="h-9 w-44 rounded-full text-[13px]"
               value={voice.preset}
               onChange={voice.setPreset}
@@ -220,7 +221,7 @@ export default function ConsultPage() {
               {voice.listening
                 ? "듣고 있어요. 다 말하면 다시 눌러 주세요"
                 : voice.speaking
-                  ? "펭이가 말하는 중…"
+                  ? `${CHARACTER_NAME}가 말하는 중…`
                   : "버튼을 누르고 말해 주세요"}
             </p>
             {notice && <p className="text-center text-xs font-medium text-rose-500">{notice}</p>}
@@ -301,7 +302,7 @@ export default function ConsultPage() {
               {uploading ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />}
             </span>
             <span className="font-medium text-[var(--ink)]">
-              {uploading ? "펭이가 증거를 읽는 중…" : "카톡 내보내기 .txt, 급여 문자, 근무표 사진"}
+              {uploading ? `${CHARACTER_NAME}가 증거를 읽는 중…` : "카톡 내보내기 .txt, 급여 문자, 근무표 사진"}
             </span>
             <span className="text-xs text-muted-foreground">끌어다 놓거나 눌러서 올리기 · 사진은 Qwen이 글자를 읽어요</span>
           </button>
