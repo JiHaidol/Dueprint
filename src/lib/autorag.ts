@@ -50,8 +50,39 @@ const fileNameFor = (doc: CorpusDoc) =>
 
 const docIdFromPath = (p: string) => path.basename(p).split("__")[0];
 
+// Our own config file, passed explicitly. Without it AutoRAG reads the user's
+// ~/.autorag/config.json, whose excludePaths can cover this project folder and
+// silently drop every document (they are logged as "user-excluded").
+const CONFIG_PATH = path.join(WORKSPACE, "autorag.config.json");
+const CONFIG = {
+  searchPaths: CORPORA.map(dirOf),
+  workspacePath: WORKSPACE,
+  languages: ["ko", "en"],
+  minSync: { enabled: true, autoInstall: true },
+  // dupey is not installed by the npm package; skip its duplicate scan.
+  excludeExactDuplicates: false,
+};
+
 async function ensureDirs() {
   await Promise.all(CORPORA.map((c) => mkdir(dirOf(c), { recursive: true })));
+  const text = JSON.stringify(CONFIG, null, 2);
+  if ((await readFile(CONFIG_PATH, "utf8").catch(() => null)) !== text) await writeFile(CONFIG_PATH, text, "utf8");
+  preferWindowsTar();
+}
+
+/**
+ * AutoRAG downloads MinSync on first refresh and unpacks it with `tar -xf C:\…`.
+ * When Git's GNU tar comes first on PATH it reads `C:` as a remote host and the
+ * install fails, so until MinSync is cached put Windows' own bsdtar first.
+ */
+function preferWindowsTar() {
+  if (process.platform !== "win32") return;
+  if (existsSync(path.join(WORKSPACE, ".autorag", "bin", "minsync.exe"))) return;
+  const system32 = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32");
+  const key = Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+  const current = process.env[key] ?? "";
+  if (current.toLowerCase().startsWith(system32.toLowerCase() + ";")) return;
+  process.env[key] = `${system32};${current}`;
 }
 
 /**
@@ -120,10 +151,10 @@ const SEARCH_PATHS = CORPORA.map(dirOf).join(",");
 let lite: Promise<AutoRAGLite | null> | null = null;
 
 function getLite() {
-  lite ??= loadLibrarian().then((mod) =>
+  lite ??= ensureDirs().then(loadLibrarian).then((mod) =>
     mod
       ? mod.createAutoRAGLite({
-          flags: { "search-paths": SEARCH_PATHS, workspace: WORKSPACE },
+          flags: { config: CONFIG_PATH, "search-paths": SEARCH_PATHS, workspace: WORKSPACE },
           cwd: WORKSPACE,
         })
       : null,
@@ -205,7 +236,8 @@ async function searchWithCli(corpus: Corpus, queries: string[], topK: number): P
   const cli = process.env.AUTORAG_CLI ?? path.join(globalPackageDir(), "dist", "cli", "index.js");
   if (!existsSync(/* turbopackIgnore: true */ cli)) return null;
 
-  const paths = ["--search-paths", SEARCH_PATHS, "--workspace", WORKSPACE];
+  await ensureDirs();
+  const paths = ["--config", CONFIG_PATH, "--search-paths", SEARCH_PATHS, "--workspace", WORKSPACE];
   // execFile kills the child when the timeout passes, so a stalled CLI cannot hang the request.
   const options = { cwd: WORKSPACE, maxBuffer: 20 * 1024 * 1024 };
   // `lite retrieve --refresh` does not build a first index, so refresh explicitly.
