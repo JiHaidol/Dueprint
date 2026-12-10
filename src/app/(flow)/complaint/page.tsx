@@ -56,12 +56,12 @@ export default function ComplaintPage() {
   const edit = (p: Partial<ComplaintDraft>) => complaint && setComplaint({ ...complaint, ...p });
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-4 print:hidden">
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 print:p-0 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-5 py-4 print:hidden">
         <div>
-          <h1 className="text-lg font-black tracking-tight text-[var(--ink)]">진정서 초안</h1>
-          <p className="text-sm text-muted-foreground">
-            노란 칸의 내용을 직접 고친 뒤 PDF로 저장하세요. 인쇄 창에서 “PDF로 저장”을 고르면 돼요.
+          <h1 className="text-base font-semibold text-foreground">진정서 초안</h1>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
+            점선 칸의 내용을 직접 고친 뒤 PDF로 저장하세요. 인쇄 창에서 “PDF로 저장”을 고르면 돼요.
           </p>
         </div>
         <div className="flex gap-2">
@@ -69,24 +69,24 @@ export default function ComplaintPage() {
             type="button"
             onClick={generate}
             disabled={loading}
-            className="flex h-11 items-center gap-2 rounded-xl border border-white bg-white/80 px-4 text-sm font-medium text-[var(--ink)] transition hover:text-primary disabled:opacity-50"
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
           >
-            {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+            {loading ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
             다시 쓰기
           </button>
           <button
             type="button"
             onClick={() => window.print()}
             disabled={!complaint}
-            className="flex h-11 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-bold text-white shadow-brand transition hover:-translate-y-0.5 disabled:opacity-50"
+            className="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
-            <Printer className="size-4" /> PDF로 저장
+            <Printer className="size-3.5" /> PDF로 저장
           </button>
         </div>
       </div>
 
       {/* A4 용지 */}
-      <article className="mx-auto w-full max-w-[794px] rounded-sm bg-white px-[56px] py-[64px] text-[15px] leading-7 text-neutral-900 shadow-[0_30px_80px_-30px_rgb(40_35_160/0.35)] ring-1 ring-indigo-100 print:max-w-none print:p-0 print:shadow-none print:ring-0">
+      <article className="mx-auto w-full max-w-[794px] rounded-sm bg-white px-[56px] py-[64px] text-[15px] leading-7 text-neutral-900 shadow-[0_12px_40px_-16px_rgb(0_0_0/0.15)] ring-1 ring-border print:max-w-none print:p-0 print:shadow-none print:ring-0">
         <h2 className="mb-1 text-center text-2xl font-bold tracking-[0.5em]">진정서</h2>
         <p className="mb-8 text-center text-xs text-neutral-500">(임금체불)</p>
 
@@ -153,7 +153,7 @@ export default function ComplaintPage() {
                 <ul className="space-y-2 text-[13px] leading-6">
                   {complaint.legalBasis.map((l) => (
                     <li key={l.id}>
-                      <a href={l.url} target="_blank" rel="noreferrer" className="font-bold text-[#1d1a6b] hover:underline">
+                      <a href={l.url} target="_blank" rel="noreferrer" className="font-bold text-neutral-900 hover:underline">
                         {l.id}
                         {l.title ? ` (${l.title})` : ""}
                       </a>
@@ -178,8 +178,8 @@ export default function ComplaintPage() {
 
       <div className="mx-auto w-full max-w-[794px] print:hidden">
         {complaint?.nextSteps?.length ? (
-          <div className="glass mb-3 rounded-3xl px-5 py-4">
-            <h2 className="mb-2 text-sm font-black text-[var(--ink)]">진정 이후 할 일</h2>
+          <div className="mb-3 rounded-xl border border-border bg-card px-5 py-4">
+            <h2 className="mb-2 text-sm font-semibold text-foreground">진정 이후 할 일</h2>
             <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
               {complaint.nextSteps.map((s) => (
                 <li key={s}>{s}</li>
@@ -201,7 +201,7 @@ export default function ComplaintPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mb-6 break-inside-avoid">
-      <h3 className="mb-2 border-b-2 border-[#2b2797] pb-1 font-bold text-[#1d1a6b]">{title}</h3>
+      <h3 className="mb-2 border-b border-neutral-900 pb-1 font-bold text-neutral-900">{title}</h3>
       {children}
     </section>
   );
@@ -216,7 +216,7 @@ function KV({ k, children }: { k: string; children?: React.ReactNode }) {
   );
 }
 
-/** 한 줄 입력: 화면에서는 노란 칸, 인쇄하면 글자만 */
+/** 한 줄 입력: 화면에서는 점선 칸, 인쇄하면 글자만 */
 function Editable({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
     <>
@@ -224,14 +224,14 @@ function Editable({ value, onChange, placeholder }: { value: string; onChange: (
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded border border-dashed border-neutral-300 bg-amber-50/40 px-2 py-0.5 outline-none focus:border-orange-400 print:hidden"
+        className="w-full rounded border border-dashed border-neutral-300 bg-neutral-50 px-2 py-0.5 outline-none focus:border-primary focus:bg-white print:hidden"
       />
       <span className="hidden print:inline">{value}</span>
     </>
   );
 }
 
-/** 여러 줄 입력: 화면에서는 노란 칸, 인쇄하면 문단 */
+/** 여러 줄 입력: 화면에서는 점선 칸, 인쇄하면 문단 */
 function Paper({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <>
@@ -239,7 +239,7 @@ function Paper({ value, onChange }: { value: string; onChange: (v: string) => vo
         value={value}
         onChange={(e) => onChange(e.target.value)}
         rows={Math.max(3, value.split("\n").length + 1)}
-        className="w-full resize-y rounded border border-dashed border-neutral-300 bg-amber-50/40 p-3 leading-7 outline-none focus:border-orange-400 print:hidden"
+        className="w-full resize-y rounded border border-dashed border-neutral-300 bg-neutral-50 p-3 leading-7 outline-none focus:border-primary focus:bg-white print:hidden"
       />
       <div className="hidden whitespace-pre-wrap print:block">{value}</div>
     </>

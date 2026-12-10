@@ -31,8 +31,8 @@ export function Select({
       <S.Trigger
         aria-label={ariaLabel}
         className={cn(
-          "group flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-input bg-white/80 px-3.5 text-sm text-foreground shadow-[0_1px_2px_rgb(22_23_61/0.04)] transition outline-none select-none",
-          "hover:border-primary/40 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 data-popup-open:border-primary data-popup-open:ring-4 data-popup-open:ring-primary/15",
+          "group flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-sm text-foreground transition outline-none select-none",
+          "hover:border-foreground/20 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 data-popup-open:border-primary data-popup-open:ring-3 data-popup-open:ring-primary/15",
           className,
         )}
       >
@@ -43,13 +43,13 @@ export function Select({
       </S.Trigger>
       <S.Portal>
         <S.Positioner className="z-50 outline-none select-none" sideOffset={6} alignItemWithTrigger={false}>
-          <S.Popup className="min-w-[var(--anchor-width)] origin-[var(--transform-origin)] rounded-2xl border border-white bg-white/95 p-1.5 shadow-[0_18px_50px_-12px_rgb(60_55_200/0.28)] backdrop-blur-xl transition-[scale,opacity] duration-150 ease-out outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+          <S.Popup className="min-w-[var(--anchor-width)] origin-[var(--transform-origin)] rounded-xl border border-border bg-popover p-1 shadow-[0_8px_24px_-8px_rgb(0_0_0/0.12)] transition-[scale,opacity] duration-150 ease-out outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
             <S.List className="max-h-[min(var(--available-height),320px)] overflow-y-auto">
               {options.map((o) => (
                 <S.Item
                   key={o.value}
                   value={o.value}
-                  className="flex cursor-default items-center gap-3 rounded-xl px-3 py-2.5 text-sm outline-none select-none data-highlighted:bg-secondary data-selected:font-medium data-selected:text-primary"
+                  className="flex cursor-default items-center gap-3 rounded-lg px-2.5 py-2 text-sm outline-none select-none data-highlighted:bg-secondary data-selected:font-medium"
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
                     <S.ItemText>{o.label}</S.ItemText>

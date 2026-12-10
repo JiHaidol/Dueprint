@@ -31,8 +31,8 @@ export default function ResultPage() {
   if (!ready) {
     return (
       <div className="m-auto flex max-w-sm flex-col items-center gap-4 text-center">
-        <Penguin className="w-56" caption="계산하려면 근무 기간과 시급이 필요해요." />
-        <Link href="/consult" className="rounded-full bg-brand px-6 py-3 text-sm font-bold text-white shadow-brand">
+        <Penguin className="w-44" caption="계산하려면 근무 기간과 시급이 필요해요." />
+        <Link href="/consult" className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white">
           상담으로 돌아가기
         </Link>
       </div>
@@ -85,48 +85,44 @@ export default function ResultPage() {
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="flex flex-col gap-5">
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 print:p-0 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="flex flex-col gap-4">
         {/* 금액 */}
-        <section className="relative overflow-hidden rounded-[28px] bg-[linear-gradient(140deg,#1d1a6b,#3a2fb5_60%,#6d5cf6)] text-white shadow-[0_30px_60px_-24px_rgb(40_35_160/0.6)]">
-          <div aria-hidden className="absolute -top-20 -right-16 size-72 rounded-full bg-violet-400/40 blur-3xl" />
-          <div aria-hidden className="absolute -bottom-24 left-10 size-64 rounded-full bg-indigo-300/20 blur-3xl" />
-          <div className="relative flex flex-col gap-2 p-7 sm:p-9">
-            <p className="text-sm text-white/70">
+        <section className="rounded-xl border border-border bg-card">
+          <div className="flex flex-col gap-1 px-6 pt-6 pb-5">
+            <p className="text-xs text-muted-foreground">
               {ci.workplace || "근무지"} · {formatDate(ci.startDate)} – {formatDate(ci.endDate)}
             </p>
-            <h1 className="text-sm font-bold text-violet-200">받아야 할 돈</h1>
-            <p className="text-[52px] leading-none font-black tracking-[-0.03em] tabular-nums sm:text-[64px]">
+            <h1 className="mt-2 text-sm font-medium text-secondary-foreground">받아야 할 돈</h1>
+            <p className="text-[36px] leading-tight font-bold tracking-[-0.03em] text-foreground tabular-nums">
               {won(pay.unpaid)}
             </p>
           </div>
-          <div className="relative mx-3 mb-3 overflow-hidden rounded-2xl bg-white/95 text-sm text-[var(--ink)] sm:mx-4 sm:mb-4">
-            <table className="w-full">
-              <tbody>
-                {pay.items.map((i) => (
-                  <tr key={i.label} className="border-b border-border/70">
-                    <th className="w-28 px-5 py-3.5 text-left font-bold whitespace-nowrap">{i.label}</th>
-                    <td className="px-2 py-3.5 text-muted-foreground">{i.formula}</td>
-                    <td className="px-5 py-3.5 text-right font-medium tabular-nums">{won(i.amount)}</td>
-                  </tr>
-                ))}
-                <tr className="border-b border-border/70">
-                  <th className="px-5 py-3.5 text-left font-bold whitespace-nowrap">받은 금액</th>
-                  <td className="px-2 py-3.5 text-muted-foreground">입금 확인분</td>
-                  <td className="px-5 py-3.5 text-right font-medium text-rose-500 tabular-nums">− {won(paid)}</td>
+          <table className="w-full border-t border-border text-[13px]">
+            <tbody className="divide-y divide-border">
+              {pay.items.map((i) => (
+                <tr key={i.label}>
+                  <th className="w-28 py-3 pl-6 text-left font-medium whitespace-nowrap text-foreground">{i.label}</th>
+                  <td className="px-2 py-3 text-muted-foreground">{i.formula}</td>
+                  <td className="py-3 pr-6 text-right text-foreground tabular-nums">{won(i.amount)}</td>
                 </tr>
-                <tr className="bg-secondary/60">
-                  <th className="px-5 py-3.5 text-left font-bold">합계</th>
-                  <td className="px-2 py-3.5 text-muted-foreground">
-                    {won(pay.totalDue)} − {won(paid)}
-                  </td>
-                  <td className="px-5 py-3.5 text-right text-base font-black text-primary tabular-nums">{won(pay.unpaid)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+              ))}
+              <tr>
+                <th className="py-3 pl-6 text-left font-medium whitespace-nowrap text-foreground">받은 금액</th>
+                <td className="px-2 py-3 text-muted-foreground">입금 확인분</td>
+                <td className="py-3 pr-6 text-right text-foreground tabular-nums">− {won(paid)}</td>
+              </tr>
+              <tr className="bg-secondary/60">
+                <th className="py-3 pl-6 text-left font-semibold text-foreground">합계</th>
+                <td className="px-2 py-3 text-muted-foreground">
+                  {won(pay.totalDue)} − {won(paid)}
+                </td>
+                <td className="py-3 pr-6 text-right text-sm font-semibold text-primary tabular-nums">{won(pay.unpaid)}</td>
+              </tr>
+            </tbody>
+          </table>
           {pay.notes.length > 0 && (
-            <ul className="relative mx-5 mb-5 list-disc space-y-1 pl-4 text-xs text-white/75 sm:mx-6">
+            <ul className="list-disc space-y-0.5 border-t border-border py-4 pr-6 pl-10 text-xs leading-relaxed text-muted-foreground">
               {pay.notes.map((n) => (
                 <li key={n}>{n}</li>
               ))}
@@ -135,27 +131,27 @@ export default function ResultPage() {
         </section>
 
         {/* 타임라인 */}
-        <section className="glass rounded-[28px] p-5 sm:p-6">
-          <div className="mb-5 flex items-baseline justify-between">
-            <h2 className="text-lg font-black tracking-tight text-[var(--ink)]">증거 타임라인</h2>
+        <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="text-sm font-semibold text-foreground">증거 타임라인</h2>
             <span className="text-xs text-muted-foreground">카드를 누르면 원본을 볼 수 있어요</span>
           </div>
           {timeline.length === 0 ? (
-            <p className="rounded-2xl border-2 border-dashed border-primary/20 p-8 text-center text-sm text-muted-foreground">
+            <p className="rounded-lg border border-dashed border-input p-8 text-center text-sm text-muted-foreground">
               올린 증거가 없어요.{" "}
               <Link href="/consult" className="font-medium text-primary underline-offset-2 hover:underline">
                 증거 올리기
               </Link>
             </p>
           ) : (
-            <ol className="relative ml-2 flex flex-col gap-4 border-l-2 border-dashed border-primary/20 pl-6">
+            <ol className="relative ml-1.5 flex flex-col gap-3 border-l border-border pl-5">
               {timeline.map((ev) => (
                 <li key={ev.id} id={`tl-${ev.id}`} className="relative">
                   <span
                     aria-hidden
                     className={cn(
-                      "absolute top-5 -left-[33px] size-4 rounded-full border-[3px] border-white shadow",
-                      ev.id === activeId ? "bg-brand scale-125" : ev.kind === "unpaid" ? "bg-rose-400" : "bg-primary/40",
+                      "absolute top-4 -left-[25px] size-2 rounded-full ring-4 ring-card transition",
+                      ev.id === activeId ? "scale-150 bg-primary" : ev.kind === "unpaid" ? "bg-destructive" : "bg-muted-foreground/40",
                     )}
                   />
                   <EvidenceCard ev={ev} source={sourceOf(ev)} found={foundIds.includes(ev.id)} active={ev.id === activeId} onOpen={() => setOpened(ev)} />
@@ -167,12 +163,11 @@ export default function ResultPage() {
       </div>
 
       {/* 듀 브리핑 */}
-      <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-        <div className="glass overflow-hidden rounded-[28px] p-5">
+      <aside className="flex flex-col gap-3 lg:sticky lg:top-20 lg:self-start">
+        <div className="rounded-xl border border-border bg-card p-4">
           <div className="relative">
-            <div aria-hidden className="absolute inset-x-6 top-16 aspect-square rounded-full bg-[radial-gradient(circle,#ffffff_0%,#e6e4ff_50%,transparent_72%)]" />
             <Penguin
-              className="relative"
+              className="relative mx-auto max-w-[160px]"
               analyser={voice.analyser}
               speaking={voice.speaking}
               caption={caption ?? "제가 결과를 설명해 드릴까요?"}
@@ -182,19 +177,19 @@ export default function ResultPage() {
             type="button"
             onClick={brief}
             className={cn(
-              "mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold transition",
-              briefing ? "border border-primary/30 bg-white text-primary" : "bg-[var(--ink)] text-white hover:bg-primary",
+              "mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium transition-colors",
+              briefing ? "border border-border bg-card text-foreground hover:bg-secondary" : "bg-secondary text-foreground hover:bg-secondary/70",
             )}
           >
-            {briefing ? <Square className="size-4" /> : <Play className="size-4" />}
+            {briefing ? <Square className="size-3.5" /> : <Play className="size-3.5" />}
             {briefing ? "그만 듣기" : `${CHARACTER_NAME} 설명 듣기`}
           </button>
         </div>
         <Link
           href="/complaint"
-          className="group flex h-14 items-center justify-center gap-2 rounded-2xl bg-brand text-base font-bold text-white shadow-brand transition hover:-translate-y-0.5"
+          className="group flex h-11 items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-white transition-colors hover:bg-primary/90"
         >
-          진정서 초안 만들기 <ArrowRight className="size-5 transition group-hover:translate-x-0.5" />
+          진정서 초안 만들기 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
         </Link>
         <Disclaimer />
       </aside>

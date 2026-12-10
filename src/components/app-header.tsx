@@ -11,23 +11,15 @@ const STEPS = [
   { href: "/complaint", label: "진정서" },
 ];
 
-export function Logo({ className, light }: { className?: string; light?: boolean }) {
+export function Logo({ className }: { className?: string }) {
   return (
-    <Link href="/" className={cn("flex items-center gap-2.5", className)}>
-      <span className="grid size-8 place-items-center rounded-[10px] bg-brand shadow-brand">
-        <svg viewBox="0 0 24 24" className="size-[18px] text-white" fill="none" aria-hidden>
-          <path d="M6 4h6.5a7.5 7.5 0 0 1 0 15H6z" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
-          <path d="M10 9.5h3.2a2 2 0 0 1 0 4H10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity=".75" />
+    <Link href="/" className={cn("flex items-center gap-2", className)}>
+      <span className="grid size-6 place-items-center rounded-md bg-primary">
+        <svg viewBox="0 0 24 24" className="size-3.5 text-white" fill="none" aria-hidden>
+          <path d="M6 4h6.5a7.5 7.5 0 0 1 0 15H6z" stroke="currentColor" strokeWidth="2.8" strokeLinejoin="round" />
         </svg>
       </span>
-      <span className="flex flex-col leading-none">
-        <span className={cn("text-[17px] font-black tracking-tight", light ? "text-white" : "text-[var(--ink)]")}>
-          Dueprint
-        </span>
-        <span className={cn("mt-0.5 text-[10px] font-medium tracking-wide", light ? "text-white/60" : "text-muted-foreground")}>
-          임금체불 상담 도우미
-        </span>
-      </span>
+      <span className="text-[15px] font-bold tracking-tight text-foreground">Dueprint</span>
     </Link>
   );
 }
@@ -36,37 +28,32 @@ export function AppHeader() {
   const path = usePathname();
   const current = STEPS.findIndex((s) => path.startsWith(s.href));
   return (
-    <header className="sticky top-0 z-30 print:hidden">
-      <div className="mx-auto mt-3 flex h-16 max-w-6xl items-center justify-between gap-4 rounded-2xl border border-white/80 bg-white/70 px-4 shadow-[0_8px_30px_-12px_rgb(60_55_200/0.18)] backdrop-blur-xl sm:px-5">
+    <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
+      <div className="flex h-14 items-center justify-between gap-4 px-4 sm:px-6">
         <Logo />
         <nav aria-label="진행 단계">
-          <ol className="flex items-center gap-1.5 text-sm">
+          <ol className="flex items-center gap-1 text-[13px]">
             {STEPS.map((s, i) => {
               const done = i < current;
               const on = i === current;
               return (
-                <li key={s.href} className="flex items-center gap-1.5">
-                  {i > 0 && (
-                    <span
-                      aria-hidden
-                      className={cn("h-0.5 w-4 rounded-full sm:w-8", i <= current ? "bg-primary/60" : "bg-border")}
-                    />
-                  )}
+                <li key={s.href} className="flex items-center gap-1">
+                  {i > 0 && <span aria-hidden className="mx-1 h-px w-3 bg-border sm:w-5" />}
                   <Link
                     href={s.href}
                     aria-current={on ? "step" : undefined}
                     className={cn(
-                      "flex items-center gap-2 rounded-full py-1.5 pr-3 pl-1.5 font-medium transition-all",
-                      on ? "bg-brand text-white shadow-brand" : "text-muted-foreground hover:bg-secondary hover:text-primary",
+                      "flex items-center gap-1.5 rounded-md px-2 py-1 transition-colors",
+                      on ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     <span
                       className={cn(
-                        "grid size-6 place-items-center rounded-full text-xs",
-                        on ? "bg-white/25" : done ? "bg-primary text-white" : "bg-secondary text-primary",
+                        "grid size-[18px] place-items-center rounded-full text-[10px] font-semibold",
+                        on || done ? "bg-primary text-white" : "bg-secondary text-muted-foreground ring-1 ring-border",
                       )}
                     >
-                      {done ? <Check className="size-3.5" /> : i + 1}
+                      {done ? <Check className="size-2.5" strokeWidth={3} /> : i + 1}
                     </span>
                     <span className="hidden sm:inline">{s.label}</span>
                   </Link>
@@ -102,10 +89,10 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn("glass rounded-3xl p-5", className)}>
+    <section className={cn("rounded-xl border border-border bg-card p-4", className)}>
       {(title || aside) && (
-        <div className="mb-4 flex items-center justify-between gap-2">
-          {title && <h2 className="text-[15px] font-bold text-[var(--ink)]">{title}</h2>}
+        <div className="mb-3 flex items-center justify-between gap-2">
+          {title && <h2 className="text-sm font-semibold text-foreground">{title}</h2>}
           {aside && <div className="text-xs text-muted-foreground">{aside}</div>}
         </div>
       )}

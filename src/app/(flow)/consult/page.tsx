@@ -1,9 +1,9 @@
 "use client";
 
 import { ArrowRight, AudioLines, FileText, Loader2, Mic, Search, Send, Square, Upload } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Panel } from "@/components/app-header";
 import { useCase } from "@/components/case-provider";
 import { Penguin } from "@/components/character/penguin";
 import { useVoice } from "@/components/character/use-voice";
@@ -24,8 +24,8 @@ import {
 import { MOCK_EVIDENCE, MOCK_SOURCES } from "@/lib/mock";
 import type { CaseInfo, ChatMessage, Evidence } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { VOICE_PRESETS } from "@/lib/voices";
 import { CHARACTER_NAME } from "@/lib/character";
+import { VOICE_PRESETS } from "@/lib/voices";
 
 type Engine = api.SearchResult["engine"] | "local";
 
@@ -44,7 +44,6 @@ export default function ConsultPage() {
   const logRef = useRef<HTMLDivElement>(null);
 
   const messages: ChatMessage[] = c.messages.length ? c.messages : [{ role: "assistant", content: GREETING }];
-  const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant")?.content;
 
   // AutoRAG 를 미리 띄워 첫 "증거 자동 찾기"가 느리지 않게
   useEffect(() => {
@@ -53,7 +52,7 @@ export default function ConsultPage() {
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages.length]);
+  }, [messages.length, thinking]);
 
   async function reply(text: string, history: ChatMessage[]) {
     c.setMessages([...history, { role: "assistant", content: text }]);
@@ -150,22 +149,19 @@ export default function ConsultPage() {
   const factsReady = !!(ci.hourlyWage && ci.weeklyHours && ci.startDate && ci.endDate);
 
   return (
-    <div className="grid flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
-      {/* 왼쪽: 듀와 대화 */}
-      <section className="glass relative flex flex-col overflow-hidden rounded-[28px] lg:sticky lg:top-24 lg:h-[calc(100dvh-7.5rem)] lg:min-h-[620px]">
-        <div className="flex items-center justify-between gap-3 border-b border-white/80 px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex size-2.5">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
-            </span>
-            <span className="text-sm font-bold text-[var(--ink)]">{CHARACTER_NAME}와 상담 중</span>
-          </div>
+    <div className="grid flex-1 lg:h-[calc(100dvh-3.5rem)] lg:grid-cols-[minmax(0,1fr)_400px] lg:overflow-hidden">
+      {/* 왼쪽: 듀와 대화 (화면 전체) */}
+      <section className="flex min-h-[80dvh] flex-col lg:min-h-0">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2">
-            <AudioLines className="size-4 text-muted-foreground" />
+            <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
+            <span className="text-[13px] font-medium text-foreground">{CHARACTER_NAME}와 상담 중</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <AudioLines className="size-3.5 text-muted-foreground" />
             <Select
               aria-label={`${CHARACTER_NAME} 목소리`}
-              className="h-9 w-44 rounded-full text-[13px]"
+              className="h-8 w-40 text-[13px]"
               value={voice.preset}
               onChange={voice.setPreset}
               options={VOICE_PRESETS.map((p) => ({ value: p.id, label: p.label, hint: p.hint }))}
@@ -173,221 +169,258 @@ export default function ConsultPage() {
           </div>
         </div>
 
-        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-4 pt-3">
-          <div aria-hidden className="absolute top-1/2 size-[280px] -translate-y-1/3 rounded-full bg-[radial-gradient(circle,#ffffff_0%,#e6e4ff_50%,transparent_72%)]" />
-          <Penguin
-            className="relative w-full max-w-[min(210px,26dvh)]"
-            analyser={voice.analyser}
-            speaking={voice.speaking}
-            caption={
-              thinking
-                ? "음… 잠깐만요, 생각 중이에요!"
-                : uploading
-                  ? "올려 주신 파일을 꼼꼼히 읽는 중이에요!"
-                  : searching
-                    ? "기록을 뒤져 보는 중… 조금만 기다려 주세요!"
-                    : lastAssistant
-            }
-          />
+        <div ref={logRef} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
+          <div className="mx-auto flex w-full max-w-2xl flex-col">
+            {/* 듀 */}
+            <div className="flex flex-col items-center pt-2 pb-6">
+              <Penguin
+                className="w-[min(180px,22dvh)]"
+                analyser={voice.analyser}
+                speaking={voice.speaking}
+                caption={
+                  uploading
+                    ? "올려 주신 파일을 꼼꼼히 읽는 중이에요!"
+                    : searching
+                      ? "기록을 뒤져 보는 중… 조금만 기다려 주세요!"
+                      : undefined
+                }
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                {voice.listening
+                  ? "듣고 있어요. 다 말하면 마이크를 다시 눌러 주세요"
+                  : voice.speaking
+                    ? `${CHARACTER_NAME}가 말하는 중…`
+                    : "마이크를 누르고 말하거나, 아래에 입력해 주세요"}
+              </p>
+            </div>
 
-          <div className="relative mt-2 flex flex-col items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleMic}
-              disabled={thinking}
-              aria-label={voice.listening ? "말하기 끝" : "말하기 시작"}
-              className={cn(
-                "relative grid size-[68px] place-items-center rounded-full text-white transition-all disabled:opacity-50",
-                voice.listening
-                  ? "bg-gradient-to-br from-rose-500 to-pink-500 shadow-[0_10px_28px_-8px_rgb(244_63_94/0.7)]"
-                  : "bg-brand shadow-brand hover:scale-105",
+            {/* 대화 */}
+            <div className="flex flex-col gap-3 pb-6">
+              {messages.map((m, i) =>
+                m.role === "user" ? (
+                  <div
+                    key={i}
+                    className="max-w-[80%] self-end rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-[15px] leading-relaxed text-white"
+                  >
+                    {m.content}
+                  </div>
+                ) : (
+                  <div key={i} className="flex max-w-[85%] items-start gap-2.5 self-start">
+                    <PenguinAvatar />
+                    <div className="rounded-2xl rounded-tl-sm border border-border bg-card px-4 py-2.5 text-[15px] leading-relaxed text-foreground">
+                      {m.content}
+                    </div>
+                  </div>
+                ),
               )}
-            >
-              {voice.listening && (
-                <>
-                  <span className="absolute -inset-2 animate-ping rounded-full bg-rose-400/30" aria-hidden />
-                  <span className="absolute -inset-4 rounded-full border border-rose-300/50" aria-hidden />
-                </>
+              {thinking && (
+                <div className="flex items-start gap-2.5 self-start">
+                  <PenguinAvatar />
+                  <div className="flex h-[42px] items-center gap-1 rounded-2xl rounded-tl-sm border border-border bg-card px-4">
+                    {[0, 150, 300].map((d) => (
+                      <span
+                        key={d}
+                        className="size-1.5 animate-bounce rounded-full bg-muted-foreground/50"
+                        style={{ animationDelay: `${d}ms` }}
+                      />
+                    ))}
+                  </div>
+                </div>
               )}
-              {thinking ? (
-                <Loader2 className="size-6 animate-spin" />
-              ) : voice.listening ? (
-                <Square className="relative size-5 fill-current" />
-              ) : (
-                <Mic className="size-6" />
-              )}
-            </button>
-            <p className="text-xs font-medium text-muted-foreground">
-              {voice.listening
-                ? "듣고 있어요. 다 말하면 다시 눌러 주세요"
-                : voice.speaking
-                  ? `${CHARACTER_NAME}가 말하는 중…`
-                  : "버튼을 누르고 말해 주세요"}
-            </p>
-            {notice && <p className="text-center text-xs font-medium text-rose-500">{notice}</p>}
+            </div>
           </div>
         </div>
 
-        <div ref={logRef} className="mx-4 mt-3 flex h-28 shrink-0 flex-col gap-2 overflow-y-auto px-1">
-          {messages.map((m, i) => (
-            <div
-              key={i}
-              className={cn(
-                "max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
-                m.role === "user"
-                  ? "self-end rounded-br-md bg-brand text-white"
-                  : "self-start rounded-bl-md border border-white bg-white/80 text-[var(--ink)]",
-              )}
+        {/* 입력 */}
+        <div className="px-4 pb-4 sm:px-6">
+          <div className="mx-auto w-full max-w-2xl">
+            {notice && <p className="mb-2 text-center text-xs text-destructive">{notice}</p>}
+            <form
+              className="flex items-center gap-1.5 rounded-xl border border-input bg-card p-1.5 pl-4 shadow-[0_4px_16px_-8px_rgb(0_0_0/0.1)] transition focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const t = input;
+                setInput("");
+                handleUser(t);
+              }}
             >
-              {m.content}
-            </div>
-          ))}
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={voice.listening ? "듣고 있어요…" : `${CHARACTER_NAME}에게 메시지 보내기`}
+                className="h-10 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground/70"
+              />
+              <button
+                type="button"
+                onClick={toggleMic}
+                disabled={thinking}
+                aria-label={voice.listening ? "말하기 끝" : "말하기 시작"}
+                className={cn(
+                  "relative grid size-10 place-items-center rounded-lg transition-colors disabled:opacity-50",
+                  voice.listening
+                    ? "bg-destructive text-white"
+                    : "bg-accent text-accent-foreground hover:bg-accent/70",
+                )}
+              >
+                {voice.listening && (
+                  <span className="absolute inset-0 animate-ping rounded-lg bg-destructive/25" aria-hidden />
+                )}
+                {voice.listening ? <Square className="relative size-3.5 fill-current" /> : <Mic className="size-[18px]" />}
+              </button>
+              <button
+                type="submit"
+                disabled={busy || !input.trim()}
+                aria-label="보내기"
+                className="grid size-10 place-items-center rounded-lg bg-primary text-white transition disabled:bg-secondary disabled:text-muted-foreground"
+              >
+                {thinking ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+              </button>
+            </form>
+            <p className="mt-2 text-center text-[11px] text-muted-foreground/70">
+              음성 {voice.ttsEngine === "qwen" ? "Qwen TTS" : "브라우저 대체"} · 인식{" "}
+              {voice.asrEngine === "qwen" ? "Qwen ASR" : "브라우저 대체"}
+            </p>
+          </div>
         </div>
-
-        <form
-          className="m-4 flex items-center gap-2 rounded-2xl border border-white bg-white/80 p-1.5 pl-4 shadow-[0_4px_16px_-8px_rgb(60_55_200/0.2)] focus-within:ring-4 focus-within:ring-primary/15"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const t = input;
-            setInput("");
-            handleUser(t);
-          }}
-        >
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="말 대신 입력해도 돼요"
-            className="h-9 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-          />
-          <button
-            type="submit"
-            disabled={busy || !input.trim()}
-            aria-label="보내기"
-            className="grid size-9 place-items-center rounded-xl bg-brand text-white transition disabled:opacity-40"
-          >
-            <Send className="size-4" />
-          </button>
-        </form>
-        <p className="-mt-2 mb-3 text-center text-[11px] text-muted-foreground">
-          음성 {voice.ttsEngine === "qwen" ? "Qwen TTS" : "브라우저 대체"} · 인식{" "}
-          {voice.asrEngine === "qwen" ? "Qwen ASR" : "브라우저 대체"}
-        </p>
       </section>
 
-      {/* 오른쪽: 사실관계 + 증거 */}
-      <aside className="flex flex-col gap-5">
-        <FactsPanel />
+      {/* 오른쪽: 상담 내용 + 증거 */}
+      <aside className="flex min-h-0 flex-col border-t border-border bg-card lg:border-t-0 lg:border-l">
+        <div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
+          <FactsPanel />
 
-        <Panel title="증거" aside={`파일 ${c.sources.length}개 · 증거 ${evidence.length}개`}>
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => fileRef.current?.click()}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragging(false);
-              onFiles(e.dataTransfer.files);
-            }}
-            className={cn(
-              "flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed px-4 py-5 text-sm transition disabled:opacity-60",
-              dragging ? "border-primary bg-secondary" : "border-primary/20 bg-white/50 hover:border-primary/50 hover:bg-white/80",
-            )}
-          >
-            <span className="grid size-10 place-items-center rounded-xl bg-secondary text-primary">
-              {uploading ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />}
-            </span>
-            <span className="font-medium text-[var(--ink)]">
-              {uploading ? `${CHARACTER_NAME}가 증거를 읽는 중…` : "카톡 내보내기 .txt, 급여 문자, 근무표 사진"}
-            </span>
-            <span className="text-xs text-muted-foreground">끌어다 놓거나 눌러서 올리기 · 사진은 Qwen이 글자를 읽어요</span>
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            multiple
-            accept=".txt,text/plain,image/*"
-            hidden
-            onChange={(e) => {
-              onFiles(e.target.files);
-              e.target.value = "";
-            }}
-          />
-          {c.sources.length === 0 && (
+          <section className="px-5 py-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-foreground">증거</h2>
+              <span className="text-xs text-muted-foreground">
+                파일 {c.sources.length} · 증거 {evidence.length}
+              </span>
+            </div>
             <button
               type="button"
-              className="mt-2 w-full text-center text-xs text-primary underline-offset-2 hover:underline"
-              onClick={() => c.addSources(MOCK_SOURCES, MOCK_EVIDENCE)}
+              disabled={uploading}
+              onClick={() => fileRef.current?.click()}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                onFiles(e.dataTransfer.files);
+              }}
+              className={cn(
+                "flex w-full flex-col items-center gap-1 rounded-lg border border-dashed px-4 py-4 text-sm transition-colors disabled:opacity-60",
+                dragging ? "border-primary bg-accent" : "border-input bg-secondary/50 hover:border-foreground/25 hover:bg-secondary",
+              )}
             >
-              예시 카톡 불러오기
+              {uploading ? (
+                <Loader2 className="mb-1 size-4 animate-spin text-muted-foreground" />
+              ) : (
+                <Upload className="mb-1 size-4 text-muted-foreground" />
+              )}
+              <span className="text-[13px] font-medium text-foreground">
+                {uploading ? `${CHARACTER_NAME}가 증거를 읽는 중…` : "카톡 내보내기 .txt, 급여 문자, 근무표 사진"}
+              </span>
+              <span className="text-[11px] text-muted-foreground">끌어다 놓거나 눌러서 올리기 · 사진은 Qwen이 글자를 읽어요</span>
             </button>
-          )}
-          {c.sources.length > 0 && (
-            <ul className="mt-3 flex flex-wrap gap-1.5">
-              {c.sources.map((s) => (
-                <li key={s.id} className="flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] text-secondary-foreground">
-                  <FileText className="size-3" /> {s.name}
-                </li>
-              ))}
-            </ul>
-          )}
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              accept=".txt,text/plain,image/*"
+              hidden
+              onChange={(e) => {
+                onFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            {c.sources.length === 0 && (
+              <button
+                type="button"
+                className="mt-2 w-full text-center text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                onClick={() => c.addSources(MOCK_SOURCES, MOCK_EVIDENCE)}
+              >
+                예시 카톡 불러오기
+              </button>
+            )}
+            {c.sources.length > 0 && (
+              <ul className="mt-3 flex flex-wrap gap-1.5">
+                {c.sources.map((s) => (
+                  <li key={s.id} className="flex items-center gap-1 rounded-md bg-secondary px-2 py-1 text-[11px] text-secondary-foreground">
+                    <FileText className="size-3" /> {s.name}
+                  </li>
+                ))}
+              </ul>
+            )}
 
-          <button
-            type="button"
-            onClick={findEvidence}
-            disabled={c.sources.length === 0 || searching || uploading || busy}
-            className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--ink)] text-sm font-bold text-white transition hover:bg-primary disabled:opacity-40"
+            <button
+              type="button"
+              onClick={findEvidence}
+              disabled={c.sources.length === 0 || searching || uploading || busy}
+              className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card text-[13px] font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-40"
+            >
+              {searching ? <Loader2 className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
+              내 기록에서 증거 자동 찾기
+            </button>
+            {engine && (
+              <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
+                {engine === "autorag-ts" || engine === "autorag-cli"
+                  ? "AutoRAG Agent로 찾았어요"
+                  : engine === "keyword"
+                    ? "키워드 검색으로 찾았어요 (AutoRAG 미설치)"
+                    : "기본 검색으로 찾았어요 (서버 미연결)"}
+              </p>
+            )}
+
+            {evidence.length > 0 && (
+              <div className="mt-3 flex flex-col gap-2">
+                {evidence.map((ev) => (
+                  <EvidenceCard
+                    key={ev.id}
+                    ev={ev}
+                    source={sourceOf(ev)}
+                    found={c.foundIds.includes(ev.id)}
+                    onOpen={() => setOpened(ev)}
+                    onRemove={() => c.removeEvidence(ev.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* 하단 고정 CTA */}
+        <div className="border-t border-border p-4">
+          <Link
+            href={factsReady ? "/result" : "#"}
+            aria-disabled={!factsReady}
+            className={cn(
+              "group flex h-11 items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-white transition-colors hover:bg-primary/90",
+              !factsReady && "pointer-events-none bg-secondary text-muted-foreground",
+            )}
           >
-            {searching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
-            내 기록에서 증거 자동 찾기
-          </button>
-          {engine && (
-            <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
-              {engine === "autorag-ts" || engine === "autorag-cli"
-                ? "AutoRAG Agent로 찾았어요"
-                : engine === "keyword"
-                  ? "키워드 검색으로 찾았어요 (AutoRAG 미설치)"
-                  : "기본 검색으로 찾았어요 (서버 미연결)"}
+            받을 돈 계산하기 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+          {!factsReady && (
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              근무 기간, 시급, 주당 시간을 알려 주시면 계산할 수 있어요.
             </p>
           )}
-
-          <div className="-mx-1 mt-3 flex max-h-[380px] flex-col gap-2.5 overflow-y-auto px-1 pb-1">
-            {evidence.map((ev) => (
-              <EvidenceCard
-                key={ev.id}
-                ev={ev}
-                source={sourceOf(ev)}
-                found={c.foundIds.includes(ev.id)}
-                onOpen={() => setOpened(ev)}
-                onRemove={() => c.removeEvidence(ev.id)}
-              />
-            ))}
-          </div>
-        </Panel>
-
-        <Link
-          href={factsReady ? "/result" : "#"}
-          aria-disabled={!factsReady}
-          className={cn(
-            "group flex h-14 items-center justify-center gap-2 rounded-2xl bg-brand text-base font-bold text-white shadow-brand transition hover:-translate-y-0.5",
-            !factsReady && "pointer-events-none opacity-40 shadow-none",
-          )}
-        >
-          받을 돈 계산하기 <ArrowRight className="size-5 transition group-hover:translate-x-0.5" />
-        </Link>
-        {!factsReady && (
-          <p className="-mt-3 text-center text-xs text-muted-foreground">
-            근무 기간, 시급, 주당 시간을 알려 주시면 계산할 수 있어요.
-          </p>
-        )}
+        </div>
       </aside>
 
       <OriginalDialog ev={opened} source={opened ? sourceOf(opened) : undefined} onClose={() => setOpened(null)} />
     </div>
+  );
+}
+
+function PenguinAvatar() {
+  return (
+    <span className="relative mt-0.5 size-8 shrink-0 overflow-hidden rounded-full border border-border bg-secondary">
+      <Image src="/character/base.webp" alt="" fill unoptimized className="scale-[1.5] object-cover object-[50%_30%]" />
+    </span>
   );
 }
 
@@ -407,21 +440,20 @@ function FactsPanel() {
   const filled = REQUIRED.filter((k) => ci[k] !== undefined && ci[k] !== "").length;
 
   return (
-    <Panel
-      title="상담 내용"
-      aside={
-        <span className="flex items-center gap-2">
-          <span className="h-1.5 w-16 overflow-hidden rounded-full bg-secondary">
+    <section className="px-5 py-5">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-foreground">상담 내용</h2>
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="h-1 w-14 overflow-hidden rounded-full bg-secondary">
             <span
-              className="block h-full rounded-full bg-brand transition-all"
+              className="block h-full rounded-full bg-primary transition-all"
               style={{ width: `${(filled / REQUIRED.length) * 100}%` }}
             />
           </span>
           {filled}/{REQUIRED.length}
         </span>
-      }
-    >
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+      </div>
+      <div className="grid grid-cols-2 gap-x-2.5 gap-y-3">
         <Field label="근무지" wide>
           <TextInput value={ci.workplace ?? ""} onChange={(v) => set({ workplace: v || undefined })} placeholder="예: 행복분식" />
         </Field>
@@ -468,13 +500,13 @@ function FactsPanel() {
           />
         </Field>
       </div>
-    </Panel>
+    </section>
   );
 }
 
 function Field({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={label} className={cn("flex flex-col gap-1.5", wide && "col-span-2")}>
+    <div role="group" aria-label={label} className={cn("flex flex-col gap-1", wide && "col-span-2")}>
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </div>
