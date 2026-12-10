@@ -194,9 +194,10 @@ async function searchWithCli(corpus: Corpus, queries: string[], topK: number): P
   if (!existsSync(/* turbopackIgnore: true */ cli)) return null;
 
   const paths = ["--search-paths", SEARCH_PATHS, "--workspace", WORKSPACE];
-  const options = { cwd: WORKSPACE, timeout: 180_000, maxBuffer: 20 * 1024 * 1024 };
+  // execFile kills the child when the timeout passes, so a stalled CLI cannot hang the request.
+  const options = { cwd: WORKSPACE, maxBuffer: 20 * 1024 * 1024 };
   // `lite retrieve --refresh` does not build a first index, so refresh explicitly.
-  await run(process.execPath, [cli, "lite", "refresh", ...paths], options);
+  await run(process.execPath, [cli, "lite", "refresh", ...paths], { ...options, timeout: REFRESH_TIMEOUT_MS });
 
   const hits: SearchHit[] = [];
   for (const query of queries) {
@@ -205,7 +206,7 @@ async function searchWithCli(corpus: Corpus, queries: string[], topK: number): P
       "--json", "--top-k", String(topK), "--scope", `/${corpus}`,
       ...paths,
     ];
-    const { stdout } = await run(process.execPath, args, options);
+    const { stdout } = await run(process.execPath, args, { ...options, timeout: RETRIEVE_TIMEOUT_MS });
     const envelope = JSON.parse(stdout) as { ok: boolean; results?: RetrievalResult[] };
     if (!envelope.ok) throw new Error("autorag lite retrieve failed");
     hits.push(...(envelope.results ?? []).map(toHit));
@@ -262,12 +263,19 @@ export async function searchCorpus(
   if (process.env.AUTORAG_MODE === "cli") attempts.reverse();
 
   for (const [engine, attempt] of attempts) {
+    // A CLI refresh on the same workspace would wait on (or fight) the
+    // in-process one, so while that is still indexing go straight to keyword.
+    if (engine === "autorag-cli" && refreshing) {
+      warnings.push("autorag-cli: skipped, AutoRAG is still indexing in the background");
+      continue;
+    }
     try {
       const hits = await attempt();
       if (hits) return { engine, hits: withLines(docs, hits), warnings };
       warnings.push(`${engine}: @autorag/librarian not installed`);
     } catch (err) {
-      if (engine === "autorag-ts") lite = null; // retry the import next time
+      // Retry the import next time, unless it only ran out of time (keep its refresh).
+      if (engine === "autorag-ts" && !(err instanceof AutoRAGTimeoutError)) lite = null;
       warnings.push(`${engine}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
