@@ -20,8 +20,6 @@
 ![Qwen](https://img.shields.io/badge/Qwen-API-5E6DE2)
 ![AutoRAG Agent](https://img.shields.io/badge/AutoRAG-Agent-5E6DE2)
 
-<sub>AutoRAG 해커톤 · 자유 아이디어 트랙 · 팀 지하아이돌</sub>
-
 </div>
 
 > [!IMPORTANT]
@@ -435,7 +433,7 @@ Qwen TTS나 ASR이 실패하면 브라우저 내장 음성(`speechSynthesis`, We
 
 ## 👥 팀
 
-**지하아이돌** · AutoRAG 해커톤 자유 아이디어 트랙
+**지하아이돌**
 
 | 이름 | 역할 |
 |---|---|
